@@ -5,6 +5,12 @@ enum FlyoutKind {
     case tooltip, preview, menu
 }
 
+/// 플라이아웃이 닫힐 때 알림을 받아야 하는 내용 뷰입니다.
+@MainActor
+protocol FlyoutDismissible: AnyObject {
+    func flyoutDidDismiss()
+}
+
 /// 작업표시줄 위에 뜨는 플라이아웃(이름표, 미리보기, 우클릭 메뉴)을 한 번에 하나만 엽니다.
 /// 좌표는 모두 AppKit 화면 좌표입니다. `barTop`은 그 화면 작업표시줄 패널의 윗면 y입니다.
 @MainActor
@@ -13,8 +19,13 @@ final class FlyoutController {
 
     private struct Presented {
         let panel: TransientPanel
+        let chrome: FlyoutChrome
+        let content: NSView
         let owner: String
         let kind: FlyoutKind
+        let anchor: CGRect
+        let barTop: CGFloat
+        let screen: NSScreen
     }
 
     private var presented: Presented?
@@ -49,7 +60,9 @@ final class FlyoutController {
             guard let self, let panel, presented?.panel === panel else { return }
             flyoutHoverChanged(inside)
         }
-        presented = Presented(panel: panel, owner: owner, kind: kind)
+        presented = Presented(
+            panel: panel, chrome: chrome, content: content, owner: owner, kind: kind,
+            anchor: anchor, barTop: barTop, screen: screen)
         installKeyMonitors()
 
         let rise = Theme.reduceMotion ? 0 : DesignTokens.space8
@@ -69,11 +82,26 @@ final class FlyoutController {
         show(content: TooltipView(text: text, maxWidth: TooltipView.maxLabelWidth(on: screen)), anchor: anchor, barTop: barTop, on: screen, kind: .tooltip, owner: owner)
     }
 
+    /// owner의 플라이아웃이 열려 있을 때만 닫습니다.
+    func close(owner: String) {
+        if isOpen(owner: owner) { close() }
+    }
+
+    /// owner의 플라이아웃 내용 크기가 바뀐 뒤 패널 크기와 자리를 새 크기에 맞춥니다.
+    func refit(owner: String) {
+        guard let current = presented, current.owner == owner else { return }
+        current.chrome.refit()
+        let cardFrame = FlyoutPlacement.frame(
+            size: current.chrome.cardSize, anchor: current.anchor, barTop: current.barTop, screenFrame: current.screen.frame)
+        current.panel.setFrame(current.chrome.panelFrame(forCardFrame: cardFrame), display: true)
+    }
+
     func close() {
         cancelTimers()
         guard let current = presented else { return }
         presented = nil
         removeKeyMonitors()
+        (current.content as? FlyoutDismissible)?.flyoutDidDismiss()
         let panel = current.panel
         panel.ignoresMouseEvents = true
         NSAnimationContext.runAnimationGroup { context in
@@ -142,6 +170,7 @@ final class FlyoutController {
         guard let current = presented else { return }
         presented = nil
         removeKeyMonitors()
+        (current.content as? FlyoutDismissible)?.flyoutDidDismiss()
         current.panel.orderOut(nil)
     }
 
@@ -184,7 +213,8 @@ private final class FlyoutChrome: NSView {
 
     private let shadowSpec: TaskbarMetrics.Shadow
     private let card: CardView
-    let cardSize: CGSize
+    private let content: NSView
+    private(set) var cardSize: CGSize
 
     private var sideInset: CGFloat { shadowSpec.blur }
     private var bottomInset: CGFloat { DesignTokens.space8 }
@@ -193,6 +223,7 @@ private final class FlyoutChrome: NSView {
         let isTooltip = kind == .tooltip
         let shadow = isTooltip ? TaskbarMetrics.shadowTooltip : TaskbarMetrics.shadowFlyout
         self.shadowSpec = shadow
+        self.content = content
         let radius = isTooltip ? DesignTokens.radiusSm : DesignTokens.radiusMd
         let size = content.fittingSize
         cardSize = size
@@ -234,6 +265,15 @@ private final class FlyoutChrome: NSView {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    /// 내용의 새 크기에 맞춰 카드와 뷰 크기를 바꿉니다.
+    func refit() {
+        let size = content.fittingSize
+        guard size != cardSize else { return }
+        cardSize = size
+        setFrameSize(CGSize(width: size.width + 2 * shadowSpec.blur, height: size.height + shadowSpec.blur + DesignTokens.space8))
+        card.frame = CGRect(x: sideInset, y: bottomInset, width: size.width, height: size.height)
+    }
 
     /// 카드가 `cardFrame`에 놓이도록 하는 패널 프레임입니다.
     func panelFrame(forCardFrame cardFrame: CGRect) -> CGRect {

@@ -1,36 +1,57 @@
 import AppKit
 import Observation
+import OSLog
 import SwiftUI
 import TaskbarCore
+
+private let logger = Logger(subsystem: "app.taskbar.Taskbar", category: "windows-flyout")
+
+/// 키보드로 고른 항목입니다.
+enum FlyoutSelection: Equatable {
+    case window(String)
+    case permissionHint
+}
 
 /// 창 미리보기와 창 목록 플라이아웃이 함께 쓰는 상태입니다. 열려 있는 동안 1초마다 창 목록과 썸네일을 새로 읽습니다.
 @MainActor @Observable
 final class WindowsFlyoutModel {
     let appName: String
     let icon: NSImage
+    /// 목록 아래에 "권한 설정 열기"를 선택 항목으로 두면 true입니다.
+    let hasHint: Bool
     private(set) var windows: [WindowInfo]
     private(set) var thumbnails: [String: CGImage] = [:]
-    /// 키보드로 고른 창의 위치입니다. 키보드를 쓰기 전에는 nil입니다.
-    var selection: Int?
+    private(set) var thumbSize: CGSize
+    /// 키보드로 고른 항목입니다. 키보드를 쓰기 전에는 nil입니다.
+    var selection: FlyoutSelection?
 
+    @ObservationIgnored private let owner: String
+    @ObservationIgnored private let screen: NSScreen
     @ObservationIgnored private let source: @MainActor () -> [WindowInfo]
-    /// nil이면 썸네일을 캡처하지 않습니다.
-    @ObservationIgnored private let maxPixelSize: CGSize?
+    @ObservationIgnored private let capturesThumbnails: Bool
     @ObservationIgnored private let provider = ThumbnailProvider()
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
     @ObservationIgnored private var ticks = 0
     @ObservationIgnored weak var host: NSView?
 
-    init(appName: String, icon: NSImage, source: @escaping @MainActor () -> [WindowInfo], maxPixelSize: CGSize?, keyboard: Bool) {
+    init(
+        appName: String, icon: NSImage, owner: String, screen: NSScreen, source: @escaping @MainActor () -> [WindowInfo],
+        capturesThumbnails: Bool, hasHint: Bool, keyboard: Bool
+    ) {
         self.appName = appName
         self.icon = icon
+        self.owner = owner
+        self.screen = screen
         self.source = source
-        self.maxPixelSize = maxPixelSize
-        windows = source()
-        if keyboard { selection = windows.firstIndex(where: \.isFocused) ?? 0 }
+        self.capturesThumbnails = capturesThumbnails
+        self.hasHint = hasHint
+        let initial = source()
+        windows = initial
+        thumbSize = WindowsFlyout.thumbSize(count: initial.count, on: screen)
+        if keyboard { selection = initial.first(where: \.isFocused).map { .window($0.id) } ?? initial.first.map { .window($0.id) } }
     }
 
-    /// 새로 읽기를 시작합니다. 플라이아웃 패널이 보이지 않게 되면 스스로 멈춥니다.
+    /// 새로 읽기를 시작합니다. 패널이 보이지 않게 되거나 `stop()`을 부르면 멈춥니다.
     func start() {
         refreshTask = Task { [weak self] in
             while !Task.isCancelled {
@@ -40,17 +61,25 @@ final class WindowsFlyoutModel {
         }
     }
 
+    func stop() {
+        refreshTask?.cancel()
+        refreshTask = nil
+    }
+
     private func tick() async -> Bool {
         defer { ticks += 1 }
         if ticks > 0, host?.window?.isVisible != true { return false }
         let latest = source()
-        if latest.count != windows.count {
-            FlyoutController.shared.close()
+        if latest.isEmpty {
+            FlyoutController.shared.close(owner: owner)
             return false
         }
+        if latest.map(\.id) != windows.map(\.id) { await applyWindowSetChange(latest) }
         windows = latest
-        guard let maxPixelSize else { return true }
+        guard capturesThumbnails else { return true }
         var images = thumbnails.filter { entry in latest.contains { $0.id == entry.key && !$0.isMinimized } }
+        let scale = screen.backingScaleFactor
+        let maxPixelSize = CGSize(width: thumbSize.width * scale, height: thumbSize.height * scale)
         for (pid, group) in Dictionary(grouping: latest, by: \.pid) {
             let summaries = group.map {
                 WindowSummary(id: $0.id, title: $0.title, isMinimized: $0.isMinimized, isFocused: $0.isFocused, frame: $0.frame)
@@ -58,45 +87,93 @@ final class WindowsFlyoutModel {
             let result = await provider.thumbnails(for: summaries, pid: pid, maxSize: maxPixelSize)
             images.merge(result) { _, new in new }
         }
+        guard !Task.isCancelled else { return false }
         thumbnails = images
         return true
     }
 
-    func moveSelection(by delta: Int) {
-        guard !windows.isEmpty else { return }
-        guard let selection else {
-            self.selection = delta > 0 ? 0 : windows.count - 1
-            return
+    /// 창이 늘거나 줄었을 때 카드 목록을 바꾸고 패널을 새 크기에 맞춥니다. 고른 창이 사라지면 같은 위치의 창을 고릅니다.
+    private func applyWindowSetChange(_ latest: [WindowInfo]) async {
+        if case .window(let id) = selection, !latest.contains(where: { $0.id == id }) {
+            let index = windows.firstIndex { $0.id == id } ?? 0
+            selection = .window(latest[min(index, latest.count - 1)].id)
         }
-        self.selection = (selection + delta + windows.count) % windows.count
+        windows = latest
+        thumbSize = WindowsFlyout.thumbSize(count: latest.count, on: screen)
+        try? await Task.sleep(for: .milliseconds(50))
+        FlyoutController.shared.refit(owner: owner)
     }
 
+    private var selectableItems: [FlyoutSelection] {
+        windows.map { .window($0.id) } + (hasHint ? [.permissionHint] : [])
+    }
+
+    func moveSelection(by delta: Int) {
+        let items = selectableItems
+        guard !items.isEmpty else { return }
+        guard let selection, let index = items.firstIndex(of: selection) else {
+            self.selection = delta > 0 ? items.first : items.last
+            return
+        }
+        self.selection = items[(index + delta + items.count) % items.count]
+    }
+
+    func isSelected(_ window: WindowInfo) -> Bool { selection == .window(window.id) }
+
     func activateSelected() {
-        guard let selection, windows.indices.contains(selection) else { return }
-        activate(windows[selection])
+        switch selection {
+        case .window(let id): windows.first { $0.id == id }.map(activate)
+        case .permissionHint: openPermissionSettings()
+        case nil: break
+        }
+    }
+
+    func closeSelected() {
+        guard case .window(let id) = selection, let window = windows.first(where: { $0.id == id }) else { return }
+        close(window)
     }
 
     /// 창을 앞으로 가져오고(최소화돼 있으면 복원) 플라이아웃을 닫습니다.
     func activate(_ window: WindowInfo) {
         window.isMinimized ? AppActions.restore(window) : AppActions.raise(window)
-        FlyoutController.shared.close()
+        FlyoutController.shared.close(owner: owner)
+    }
+
+    func openPermissionSettings() {
+        ScreenRecordingPermission.openSettings()
+        FlyoutController.shared.close(owner: owner)
     }
 
     /// 창의 닫기 버튼을 누릅니다.
     func close(_ window: WindowInfo) {
         Task.detached {
-            try? window.element.element(kAXCloseButtonAttribute)?.perform(kAXPressAction)
+            guard let button = window.element.element(kAXCloseButtonAttribute) else {
+                logger.error("close: no close button for \(window.title, privacy: .private)")
+                return
+            }
+            do {
+                try button.perform(kAXPressAction)
+            } catch {
+                logger.error("close failed: \(String(describing: error), privacy: .public)")
+            }
         }
     }
 
     func accessibilityTitle(of window: WindowInfo) -> String {
-        window.isMinimized ? "\(window.title), 최소화됨" : window.title
+        var parts = [window.title]
+        if window.isFocused { parts.append("맨 앞 창") }
+        if window.isMinimized { parts.append("최소화됨") }
+        return parts.joined(separator: ", ")
     }
 }
 
-/// 첫 클릭이 창 활성화에 쓰이지 않고 바로 컨트롤에 전달되는 호스팅 뷰입니다.
-private final class FlyoutHostingView<Content: View>: NSHostingView<Content> {
+/// 첫 클릭이 창 활성화에 쓰이지 않고 바로 컨트롤에 전달되며, 플라이아웃이 닫힐 때 알림을 받는 호스팅 뷰입니다.
+private final class FlyoutHostingView<Content: View>: NSHostingView<Content>, FlyoutDismissible {
+    var onDismiss: (() -> Void)?
+
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    func flyoutDidDismiss() { onDismiss?() }
 }
 
 /// 앱 버튼의 창 플라이아웃 내용을 만듭니다. 화면 기록 권한이 있으면 썸네일, 없으면 창 제목 목록입니다.
@@ -104,22 +181,25 @@ private final class FlyoutHostingView<Content: View>: NSHostingView<Content> {
 enum WindowsFlyout {
     static func makeContent(for item: TaskbarItem, store: TaskbarStore, screen: NSScreen, keyboard: Bool) -> NSView {
         let granted = ScreenRecordingPermission.isGranted
-        let thumbSize = thumbSize(count: item.windows.count, on: screen)
-        let scale = screen.backingScaleFactor
+        let showsHint = !granted && !store.settings.settings.hideScreenRecordingHint
         let model = WindowsFlyoutModel(
-            appName: item.name, icon: store.icon(for: item),
+            appName: item.name, icon: store.icon(for: item), owner: item.id, screen: screen,
             source: { store.windowInfos(for: item, on: screen) },
-            maxPixelSize: granted ? CGSize(width: thumbSize.width * scale, height: thumbSize.height * scale) : nil,
-            keyboard: keyboard)
+            capturesThumbnails: granted, hasHint: showsHint, keyboard: keyboard)
         let view: NSView
         if granted {
-            view = FlyoutHostingView(rootView: ThumbnailFlyoutView(model: model, thumbSize: thumbSize))
+            view = host(ThumbnailFlyoutView(model: model), model: model)
         } else {
-            let showsHint = !store.settings.settings.hideScreenRecordingHint
-            view = FlyoutHostingView(rootView: WindowListFlyoutView(model: model, showsHint: showsHint))
+            view = host(WindowListFlyoutView(model: model), model: model)
         }
         model.host = view
         model.start()
+        return view
+    }
+
+    private static func host<Content: View>(_ root: Content, model: WindowsFlyoutModel) -> NSView {
+        let view = FlyoutHostingView(rootView: root)
+        view.onDismiss = { [weak model] in model?.stop() }
         return view
     }
 

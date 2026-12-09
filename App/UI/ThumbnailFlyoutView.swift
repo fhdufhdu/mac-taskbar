@@ -4,14 +4,12 @@ import TaskbarCore
 /// 화면 기록 권한이 있을 때 앱 버튼 위에 띄우는 창 썸네일 카드 목록입니다.
 struct ThumbnailFlyoutView: View {
     let model: WindowsFlyoutModel
-    let thumbSize: CGSize
     @FocusState private var isFocused: Bool
 
     var body: some View {
         HStack(alignment: .top, spacing: DesignTokens.space8) {
-            ForEach(Array(model.windows.enumerated()), id: \.element.id) { index, window in
-                ThumbnailCard(
-                    model: model, window: window, thumbSize: thumbSize, isSelected: model.selection == index)
+            ForEach(model.windows) { window in
+                ThumbnailCard(model: model, window: window, thumbSize: model.thumbSize, isSelected: model.isSelected(window))
             }
         }
         .padding(DesignTokens.space4)
@@ -20,10 +18,7 @@ struct ThumbnailFlyoutView: View {
         .focusEffectDisabled()
         .focused($isFocused)
         .onAppear { isFocused = true }
-        .onKeyPress(.leftArrow) { model.moveSelection(by: -1); return .handled }
-        .onKeyPress(.rightArrow) { model.moveSelection(by: 1); return .handled }
-        .onKeyPress(.return) { model.activateSelected(); return .handled }
-        .onKeyPress(.space) { model.activateSelected(); return .handled }
+        .flyoutKeys(model: model, previous: .leftArrow, next: .rightArrow)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(model.appName) 창 미리보기")
     }
@@ -44,6 +39,8 @@ private struct ThumbnailCard: View {
             Button { model.activate(window) } label: { card }
                 .buttonStyle(PressReportingStyle(isPressed: $isPressed))
                 .accessibilityLabel(model.accessibilityTitle(of: window))
+                .accessibilityAddTraits(window.isFocused ? .isSelected : [])
+                .accessibilityAction(named: "닫기") { model.close(window) }
             CloseButton(title: window.title, isVisible: showsClose) { model.close(window) }
                 .padding(DesignTokens.space4)
         }
@@ -122,33 +119,5 @@ private struct CloseButton: View {
         .opacity(isVisible ? 1 : 0)
         .onHover { isHovering = $0 }
         .accessibilityLabel("닫기, \(title)")
-    }
-}
-
-/// 눌림 상태를 알려 주는 단추 모양입니다. 모양은 호출한 쪽이 그립니다.
-struct PressReportingStyle: ButtonStyle {
-    @Binding var isPressed: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .onChange(of: configuration.isPressed) { _, pressed in isPressed = pressed }
-    }
-}
-
-extension View {
-    /// 키보드로 고른 항목에 바깥 2pt `focus-outer`, 안쪽 1pt `focus-inner` 포커스 링을 그립니다.
-    func flyoutFocusRing(_ isOn: Bool, radius: CGFloat) -> some View {
-        overlay {
-            if isOn {
-                ZStack {
-                    RoundedRectangle(cornerRadius: radius)
-                        .strokeBorder(Theme.swiftUIColor(DesignTokens.focusOuter), lineWidth: 2)
-                    RoundedRectangle(cornerRadius: max(radius - 2, 0))
-                        .strokeBorder(Theme.swiftUIColor(DesignTokens.focusInner), lineWidth: 1)
-                        .padding(2)
-                }
-                .allowsHitTesting(false)
-            }
-        }
     }
 }

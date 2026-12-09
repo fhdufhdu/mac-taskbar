@@ -17,6 +17,7 @@ final class ThumbnailProvider {
         do {
             content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
         } catch {
+            if Task.isCancelled { return [:] }
             Self.logger.error("shareable content failed: \(error.localizedDescription, privacy: .public)")
             return [:]
         }
@@ -24,6 +25,7 @@ final class ThumbnailProvider {
         var candidates = content.windows.filter { $0.owningApplication?.processID == pid && $0.windowLayer == 0 }
         var images: [String: CGImage] = [:]
         for target in targets {
+            guard !Task.isCancelled else { break }
             guard let index = Self.bestMatch(for: target, in: candidates, primaryHeight: primaryHeight) else { continue }
             let window = candidates.remove(at: index)
             if let image = await capture(window, maxSize: maxSize) { images[target.id] = image }

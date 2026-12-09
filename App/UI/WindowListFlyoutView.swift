@@ -6,7 +6,6 @@ struct WindowListFlyoutView: View {
     private static let width: CGFloat = 280
 
     let model: WindowsFlyoutModel
-    let showsHint: Bool
     @FocusState private var isFocused: Bool
 
     var body: some View {
@@ -18,10 +17,10 @@ struct WindowListFlyoutView: View {
                 .padding(.horizontal, DesignTokens.space12)
                 .frame(height: DesignTokens.menuItemHeight, alignment: .leading)
                 .accessibilityAddTraits(.isHeader)
-            ForEach(Array(model.windows.enumerated()), id: \.element.id) { index, window in
-                WindowRow(model: model, window: window, isSelected: model.selection == index)
+            ForEach(model.windows) { window in
+                WindowRow(model: model, window: window, isSelected: model.isSelected(window))
             }
-            if showsHint { hint }
+            if model.hasHint { hint }
         }
         .padding(DesignTokens.space4)
         .frame(width: Self.width)
@@ -30,10 +29,7 @@ struct WindowListFlyoutView: View {
         .focusEffectDisabled()
         .focused($isFocused)
         .onAppear { isFocused = true }
-        .onKeyPress(.upArrow) { model.moveSelection(by: -1); return .handled }
-        .onKeyPress(.downArrow) { model.moveSelection(by: 1); return .handled }
-        .onKeyPress(.return) { model.activateSelected(); return .handled }
-        .onKeyPress(.space) { model.activateSelected(); return .handled }
+        .flyoutKeys(model: model, previous: .upArrow, next: .downArrow)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(model.appName) 창 목록")
     }
@@ -47,13 +43,12 @@ struct WindowListFlyoutView: View {
                 .font(.system(size: TaskbarMetrics.captionFontSize))
                 .foregroundStyle(Theme.swiftUIColor(DesignTokens.textSecondary))
                 .fixedSize(horizontal: false, vertical: true)
-            Button("권한 설정 열기") {
-                ScreenRecordingPermission.openSettings()
-                FlyoutController.shared.close()
-            }
-            .buttonStyle(.plain)
-            .font(.system(size: TaskbarMetrics.captionFontSize))
-            .foregroundStyle(Theme.swiftUIColor(DesignTokens.accent))
+            Button("권한 설정 열기") { model.openPermissionSettings() }
+                .buttonStyle(.plain)
+                .font(.system(size: TaskbarMetrics.captionFontSize))
+                .foregroundStyle(Theme.swiftUIColor(DesignTokens.accent))
+                .padding(.vertical, 2)
+                .flyoutFocusRing(model.selection == .permissionHint, radius: DesignTokens.radiusSm)
         }
         .padding(.horizontal, DesignTokens.space12)
         .padding(.vertical, DesignTokens.space8)
@@ -72,6 +67,8 @@ private struct WindowRow: View {
             .buttonStyle(PressReportingStyle(isPressed: $isPressed))
             .onHover { isHovering = $0 }
             .accessibilityLabel(model.accessibilityTitle(of: window))
+            .accessibilityAddTraits(window.isFocused ? .isSelected : [])
+            .accessibilityAction(named: "닫기") { model.close(window) }
     }
 
     private var row: some View {
