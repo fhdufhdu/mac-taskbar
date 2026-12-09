@@ -6,11 +6,15 @@ import TaskbarCore
 struct SettingsView: View {
     @Bindable var store: SettingsStore
     let restoreDock: () -> Void
+    let isOwnWindow: (Notification) -> Bool
 
     @State private var accessibilityGranted = AccessibilityPermission.isGranted
     @State private var screenRecordingGranted = ScreenRecordingPermission.isGranted
     @State private var launchAtLogin = LaunchAtLogin.isEnabled
     @State private var launchAtLoginFailed = false
+    @State private var loginToggleID = 0
+
+    private static let loginFailureMessage = "로그인 시 실행 설정을 바꾸지 못했습니다."
 
     var body: some View {
         Form {
@@ -51,14 +55,26 @@ struct SettingsView: View {
                 Toggle("로그인 시 실행", isOn: Binding(
                     get: { launchAtLogin },
                     set: { newValue in
-                        launchAtLoginFailed = !LaunchAtLogin.set(newValue)
+                        let succeeded = LaunchAtLogin.set(newValue)
                         launchAtLogin = LaunchAtLogin.isEnabled
+                        launchAtLoginFailed = !succeeded
+                        if !succeeded {
+                            loginToggleID += 1
+                            AccessibilityNotification.Announcement(Self.loginFailureMessage).post()
+                        }
                     }
                 ))
+                .id(loginToggleID)
                 if launchAtLoginFailed {
-                    Text("로그인 시 실행 설정을 바꾸지 못했습니다.")
-                        .font(.callout)
-                        .foregroundStyle(.red)
+                    Label {
+                        Text(Self.loginFailureMessage)
+                            .foregroundStyle(.primary)
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle")
+                            .foregroundStyle(.orange)
+                            .accessibilityHidden(true)
+                    }
+                    .font(.callout)
                 }
             }
         }
@@ -68,8 +84,8 @@ struct SettingsView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             refresh()
         }
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
-            refresh()
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { notification in
+            if isOwnWindow(notification) { refresh() }
         }
     }
 
@@ -110,7 +126,9 @@ final class SettingsWindowController {
     /// 창이 없으면 만들고, 있으면 앞으로 가져옵니다.
     func show() {
         if window == nil {
-            let hosting = NSHostingController(rootView: SettingsView(store: store, restoreDock: restoreDock))
+            let hosting = NSHostingController(rootView: SettingsView(store: store, restoreDock: restoreDock) { [weak self] notification in
+                (notification.object as? NSWindow) === self?.window
+            })
             let created = NSWindow(contentViewController: hosting)
             created.title = "작업표시줄 설정"
             created.styleMask = [.titled, .closable, .miniaturizable, .resizable]
