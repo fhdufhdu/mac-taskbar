@@ -23,4 +23,18 @@ enum TaskbarMetrics {
     static let badgeRing: CGFloat = 2
     static let badgeRingCompact: CGFloat = 1
     static let badgeDotSize: CGFloat = 8
+
+    /// tokens.json `shadow` 그룹의 그림자입니다. `blur`는 CSS 흐림 반지름이고 알파는 라이트·다크 순서입니다.
+    struct Shadow {
+        let offsetY: CGFloat
+        let blur: CGFloat
+        let lightAlpha: CGFloat
+        let darkAlpha: CGFloat
+    }
+
+    static let shadowFlyout = Shadow(offsetY: 8, blur: 16, lightAlpha: 0.14, darkAlpha: 0.26)
+    static let shadowTooltip = Shadow(offsetY: 4, blur: 8, lightAlpha: 0.14, darkAlpha: 0.26)
+
+    /// 툴팁 안쪽 여백(Tooltip/README.md): 세로 6pt, 가로는 `space8`입니다.
+    static let tooltipPaddingY: CGFloat = 6
 }

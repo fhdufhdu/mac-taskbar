@@ -6,8 +6,13 @@ import TaskbarCore
 /// 한 화면의 작업표시줄이 그릴 내용입니다. 컨트롤러가 값을 채우고 뷰가 읽습니다.
 @MainActor @Observable
 final class ScreenModel {
+    let displayID: CGDirectDisplayID
     private(set) var items: [TaskbarItem] = []
     private(set) var layout: LayoutResult?
+
+    init(displayID: CGDirectDisplayID) {
+        self.displayID = displayID
+    }
 
     func apply(items newItems: [TaskbarItem], layout newLayout: LayoutResult) {
         if items != newItems { items = newItems }
@@ -26,14 +31,21 @@ struct TaskbarView: View {
             background
             if let layout = model.layout {
                 ForEach(Array(zip(model.items, layout.buttonFrames)), id: \.0.id) { item, frame in
-                    TaskbarButtonView(item: item, frame: frame, labelMode: layout.labelMode, sizeClass: layout.sizeClass)
+                    TaskbarButtonView(
+                        item: item, frame: frame, labelMode: layout.labelMode, sizeClass: layout.sizeClass,
+                        onHoverChange: item.isRunning ? { _ in } : tooltipHover(
+                            owner: item.id, frame: frame, barHeight: layout.barHeight) { item.name })
                         .offset(x: frame.minX, y: frame.minY)
                 }
                 Rectangle()
                     .fill(Theme.swiftUIColor(DesignTokens.divider))
                     .frame(width: TaskbarMetrics.dividerWidth, height: TaskbarMetrics.dividerHeight)
                     .offset(x: layout.dividerX, y: (layout.barHeight - TaskbarMetrics.dividerHeight) / 2)
-                TrashButtonView(frame: layout.trashFrame, sizeClass: layout.sizeClass)
+                TrashButtonView(
+                    frame: layout.trashFrame, sizeClass: layout.sizeClass,
+                    onHoverChange: tooltipHover(owner: Self.trashOwner, frame: layout.trashFrame, barHeight: layout.barHeight) {
+                        TooltipText.trash()
+                    })
                     .offset(x: layout.trashFrame.minX, y: layout.trashFrame.minY)
             }
         }
@@ -41,6 +53,31 @@ struct TaskbarView: View {
         .environment(store)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("작업표시줄")
+    }
+
+    private static let trashOwner = "trash"
+
+    /// 버튼 위에 포인터가 올라오거나 떠날 때 이름표 열기·닫기를 알리는 함수를 만듭니다.
+    /// `frame`은 작업표시줄 안(왼쪽 위 원점) 좌표이고, 화면 좌표로 바꿔 플라이아웃 기준으로 씁니다.
+    private func tooltipHover(
+        owner: String, frame: CGRect, barHeight: CGFloat, text: @escaping @MainActor () -> String
+    ) -> (Bool) -> Void {
+        let displayID = model.displayID
+        return { isInside in
+            guard isInside else {
+                FlyoutController.shared.hoverEnded(owner: owner)
+                return
+            }
+            guard let screen = NSScreen.screens.first(where: {
+                ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value == displayID
+            }) else { return }
+            let anchor = CGRect(
+                x: screen.frame.minX + frame.minX, y: screen.frame.minY + barHeight - frame.maxY,
+                width: frame.width, height: frame.height)
+            FlyoutController.shared.hoverBegan(
+                owner: owner, anchor: anchor, barTop: screen.frame.minY + barHeight, on: screen
+            ) { TooltipView(text: text()) }
+        }
     }
 
     private var background: some View {

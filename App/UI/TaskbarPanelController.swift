@@ -63,7 +63,7 @@ final class TaskbarPanelController {
         }
         var created = 0
         for (id, screen) in screens where panels[id] == nil {
-            let model = ScreenModel()
+            let model = ScreenModel(displayID: id)
             models[id] = model
             panels[id] = makePanel(for: screen, model: model)
             created += 1

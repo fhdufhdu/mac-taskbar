@@ -8,6 +8,8 @@ struct TaskbarButtonView: View {
     let frame: CGRect
     let labelMode: LabelMode
     let sizeClass: SizeClass
+    /// 포인터가 버튼 위로 들어오면 true, 나가면 false로 부릅니다.
+    let onHoverChange: (Bool) -> Void
     @State private var isHovering = false
     @State private var isPressed = false
 
@@ -26,12 +28,16 @@ struct TaskbarButtonView: View {
         }
         .frame(width: frame.width, height: frame.height)
         .contentShape(Rectangle())
-        .onHover { isHovering = $0 }
+        .onHover {
+            isHovering = $0
+            onHoverChange($0)
+        }
         .gesture(
             DragGesture(minimumDistance: 0)
                 .onChanged { _ in isPressed = true }
                 .onEnded { value in
                     isPressed = false
+                    FlyoutController.shared.close()
                     if hypot(value.translation.width, value.translation.height) < TaskbarMetrics.dragStartDistance {
                         store.click(item)
                     }

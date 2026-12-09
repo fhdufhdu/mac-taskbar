@@ -1,0 +1,295 @@
+import AppKit
+import TaskbarCore
+
+enum FlyoutKind {
+    case tooltip, preview, menu
+}
+
+/// 작업표시줄 위에 뜨는 플라이아웃(이름표, 미리보기, 우클릭 메뉴)을 한 번에 하나만 엽니다.
+/// 좌표는 모두 AppKit 화면 좌표입니다. `barTop`은 그 화면 작업표시줄 패널의 윗면 y입니다.
+@MainActor
+final class FlyoutController {
+    static let shared = FlyoutController()
+
+    private struct Presented {
+        let panel: TransientPanel
+        let owner: String
+        let kind: FlyoutKind
+    }
+
+    private var presented: Presented?
+    private var openTask: Task<Void, Never>?
+    private var closeTask: Task<Void, Never>?
+    private var pendingOwner: String?
+    private var localKeyMonitor: Any?
+    private var globalKeyMonitor: Any?
+
+    private init() {}
+
+    func isOpen(owner: String) -> Bool { presented?.owner == owner }
+
+    /// `content`를 `anchor` 위에 엽니다. 이미 열려 있는 플라이아웃은 먼저 닫습니다.
+    /// 메뉴만 키 창이 되며(방향키·Esc), 이름표와 미리보기는 키 포커스를 가져가지 않습니다.
+    func show(content: NSView, anchor: CGRect, barTop: CGFloat, on screen: NSScreen, kind: FlyoutKind, owner: String) {
+        cancelTimers()
+        dismissImmediately()
+
+        let chrome = FlyoutChrome(content: content, kind: kind)
+        chrome.onHover = { [weak self] inside in self?.flyoutHoverChanged(inside) }
+        let contentFrame = FlyoutPlacement.frame(
+            size: chrome.cardSize, anchor: anchor, barTop: barTop, screenFrame: screen.frame)
+        let frame = chrome.panelFrame(forCardFrame: contentFrame)
+
+        let panel = TransientPanel(contentView: chrome, canBecomeKey: kind == .menu)
+        panel.ignoresMouseEvents = kind == .tooltip
+        panel.onCancel = { [weak self] in self?.close() }
+        presented = Presented(panel: panel, owner: owner, kind: kind)
+        installKeyMonitors()
+
+        let rise = Theme.reduceMotion ? 0 : DesignTokens.space8
+        panel.setFrame(frame.offsetBy(dx: 0, dy: -rise), display: false)
+        panel.alphaValue = 0
+        if kind == .menu { panel.makeKeyAndOrderFront(nil) } else { panel.orderFrontRegardless() }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = Theme.reduceMotion ? DesignTokens.Motion.fast : DesignTokens.Motion.normal
+            context.timingFunction = CAMediaTimingFunction(controlPoints: 0, 0, 0, 1)
+            panel.animator().alphaValue = 1
+            panel.animator().setFrame(frame, display: true)
+        }
+    }
+
+    /// 이름표를 owner 이름으로 엽니다. 키보드 포커스를 받는 쪽에서도 같은 함수를 씁니다.
+    func showTooltip(text: String, anchor: CGRect, barTop: CGFloat, on screen: NSScreen, owner: String) {
+        show(content: TooltipView(text: text), anchor: anchor, barTop: barTop, on: screen, kind: .tooltip, owner: owner)
+    }
+
+    func close() {
+        cancelTimers()
+        guard let current = presented else { return }
+        presented = nil
+        removeKeyMonitors()
+        let panel = current.panel
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = DesignTokens.Motion.fast
+            context.timingFunction = CAMediaTimingFunction(name: .easeIn)
+            panel.animator().alphaValue = 0
+        } completionHandler: {
+            MainActor.assumeIsolated { panel.orderOut(nil) }
+        }
+    }
+
+    // MARK: 호버 규칙
+
+    /// 포인터가 owner의 버튼 위에 올라왔을 때 부릅니다. 500ms 뒤에 `makeContent()`로 만든 플라이아웃을 엽니다.
+    /// 이미 같은 owner의 플라이아웃이 열려 있으면 닫기 예약만 취소합니다.
+    func hoverBegan(
+        owner: String, anchor: CGRect, barTop: CGFloat, on screen: NSScreen, kind: FlyoutKind = .tooltip,
+        makeContent: @escaping @MainActor () -> NSView
+    ) {
+        closeTask?.cancel()
+        if isOpen(owner: owner) {
+            openTask?.cancel()
+            pendingOwner = nil
+            return
+        }
+        openTask?.cancel()
+        pendingOwner = owner
+        openTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(DesignTokens.Motion.hoverDelay))
+            guard !Task.isCancelled, let self else { return }
+            pendingOwner = nil
+            show(content: makeContent(), anchor: anchor, barTop: barTop, on: screen, kind: kind, owner: owner)
+        }
+    }
+
+    /// 포인터가 owner의 버튼을 떠났을 때 부릅니다. 열기 예약을 취소하고, 열려 있으면 300ms 뒤 닫습니다.
+    func hoverEnded(owner: String) {
+        if pendingOwner == owner {
+            openTask?.cancel()
+            pendingOwner = nil
+        }
+        if isOpen(owner: owner) { scheduleClose() }
+    }
+
+    private func flyoutHoverChanged(_ inside: Bool) {
+        if inside { closeTask?.cancel() } else { scheduleClose() }
+    }
+
+    private func scheduleClose() {
+        closeTask?.cancel()
+        closeTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(DesignTokens.Motion.closeDelay))
+            guard !Task.isCancelled else { return }
+            self?.close()
+        }
+    }
+
+    private func cancelTimers() {
+        openTask?.cancel()
+        closeTask?.cancel()
+        pendingOwner = nil
+    }
+
+    private func dismissImmediately() {
+        guard let current = presented else { return }
+        presented = nil
+        removeKeyMonitors()
+        current.panel.orderOut(nil)
+    }
+
+    // MARK: Esc
+
+    private func installKeyMonitors() {
+        removeKeyMonitors()
+        localKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard event.keyCode == Self.escapeKeyCode else { return event }
+            MainActor.assumeIsolated { self?.close() }
+            return nil
+        }
+        globalKeyMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard event.keyCode == Self.escapeKeyCode else { return }
+            MainActor.assumeIsolated { self?.close() }
+        }
+    }
+
+    private func removeKeyMonitors() {
+        if let localKeyMonitor { NSEvent.removeMonitor(localKeyMonitor) }
+        if let globalKeyMonitor { NSEvent.removeMonitor(globalKeyMonitor) }
+        localKeyMonitor = nil
+        globalKeyMonitor = nil
+    }
+
+    private static let escapeKeyCode: UInt16 = 53
+}
+
+// MARK: - 재질
+
+/// 플라이아웃 재질을 입힌 패널 내용입니다. 카드(그림자·테두리·모서리)와 그 주변 그림자 여백으로 이루어집니다.
+/// 아래쪽 여백은 작업표시줄과의 간격(`space8`)이라 패널이 작업표시줄을 덮지 않습니다.
+private final class FlyoutChrome: NSView {
+    var onHover: ((Bool) -> Void)?
+
+    private let shadowSpec: TaskbarMetrics.Shadow
+    private let card: CardView
+    let cardSize: CGSize
+
+    private var sideInset: CGFloat { shadowSpec.blur }
+    private var bottomInset: CGFloat { DesignTokens.space8 }
+
+    init(content: NSView, kind: FlyoutKind) {
+        let isTooltip = kind == .tooltip
+        let shadow = isTooltip ? TaskbarMetrics.shadowTooltip : TaskbarMetrics.shadowFlyout
+        self.shadowSpec = shadow
+        let radius = isTooltip ? DesignTokens.radiusSm : DesignTokens.radiusMd
+        let size = content.fittingSize
+        cardSize = size
+        card = CardView(radius: radius, shadow: shadow)
+        super.init(frame: CGRect(
+            x: 0, y: 0, width: size.width + 2 * shadow.blur, height: size.height + shadow.blur + DesignTokens.space8))
+
+        card.frame = CGRect(x: sideInset, y: bottomInset, width: size.width, height: size.height)
+        addSubview(card)
+
+        let clip = NSView(frame: card.bounds)
+        clip.autoresizingMask = [.width, .height]
+        clip.wantsLayer = true
+        clip.layer?.cornerRadius = radius
+        clip.layer?.masksToBounds = true
+        card.addSubview(clip)
+
+        let solid = isTooltip || Theme.reduceTransparency
+        if !solid {
+            let effect = NSVisualEffectView(frame: clip.bounds)
+            effect.material = .hudWindow
+            effect.blendingMode = .behindWindow
+            effect.state = .active
+            effect.autoresizingMask = [.width, .height]
+            clip.addSubview(effect)
+        }
+        let tint = FillView(color: solid ? DesignTokens.flyoutBgSolid : DesignTokens.flyoutBg)
+        tint.frame = clip.bounds
+        tint.autoresizingMask = [.width, .height]
+        clip.addSubview(tint)
+
+        content.frame = clip.bounds
+        content.autoresizingMask = [.width, .height]
+        clip.addSubview(content)
+
+        addTrackingArea(NSTrackingArea(
+            rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    /// 카드가 `cardFrame`에 놓이도록 하는 패널 프레임입니다.
+    func panelFrame(forCardFrame cardFrame: CGRect) -> CGRect {
+        CGRect(
+            x: cardFrame.minX - sideInset, y: cardFrame.minY - bottomInset,
+            width: frame.width, height: frame.height)
+    }
+
+    override func mouseEntered(with event: NSEvent) { onHover?(true) }
+    override func mouseExited(with event: NSEvent) { onHover?(false) }
+}
+
+/// 테두리 1pt, 모서리, 그림자를 그리는 뷰입니다. 외형이 바뀌면 `updateLayer`가 색을 다시 정합니다.
+private final class CardView: NSView {
+    private let radius: CGFloat
+    private let shadowSpec: TaskbarMetrics.Shadow
+
+    init(radius: CGFloat, shadow: TaskbarMetrics.Shadow) {
+        self.radius = radius
+        self.shadowSpec = shadow
+        super.init(frame: .zero)
+        wantsLayer = true
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    override var wantsUpdateLayer: Bool { true }
+
+    override func updateLayer() {
+        guard let layer else { return }
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            let isDark = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            layer.cornerRadius = radius
+            layer.borderWidth = 1
+            layer.borderColor = Theme.stroke(DesignTokens.flyoutStroke).cgColor
+            layer.shadowColor = NSColor.black.cgColor
+            layer.shadowOpacity = Float(isDark ? shadowSpec.darkAlpha : shadowSpec.lightAlpha)
+            layer.shadowOffset = CGSize(width: 0, height: -shadowSpec.offsetY)
+            layer.shadowRadius = shadowSpec.blur / 2
+            layer.shadowPath = CGPath(
+                roundedRect: bounds, cornerWidth: radius, cornerHeight: radius, transform: nil)
+        }
+    }
+
+    override func layout() {
+        super.layout()
+        needsDisplay = true
+    }
+}
+
+/// 토큰 색으로 칠하는 뷰입니다. 외형이 바뀌면 색을 다시 정합니다.
+private final class FillView: NSView {
+    private let color: ThemedColor
+
+    init(color: ThemedColor) {
+        self.color = color
+        super.init(frame: .zero)
+        wantsLayer = true
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    override var wantsUpdateLayer: Bool { true }
+
+    override func updateLayer() {
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            layer?.backgroundColor = Theme.color(color).cgColor
+        }
+    }
+}
