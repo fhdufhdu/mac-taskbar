@@ -1,0 +1,121 @@
+import CoreGraphics
+import Foundation
+
+public struct WindowSummary: Sendable, Equatable {
+    public let id: String
+    public let title: String
+    public let isMinimized: Bool
+    public let isFocused: Bool
+    public let frame: CGRect?
+
+    public init(id: String, title: String, isMinimized: Bool, isFocused: Bool, frame: CGRect?) {
+        self.id = id
+        self.title = title
+        self.isMinimized = isMinimized
+        self.isFocused = isFocused
+        self.frame = frame
+    }
+}
+
+public struct AppSnapshot: Sendable {
+    public let bundleID: String?
+    public let pid: Int32?
+    public let name: String
+    public let launchOrder: Int
+    public let isActive: Bool
+    public let isHidden: Bool
+    public let windows: [WindowSummary]
+
+    public init(bundleID: String?, pid: Int32?, name: String, launchOrder: Int, isActive: Bool, isHidden: Bool, windows: [WindowSummary]) {
+        self.bundleID = bundleID
+        self.pid = pid
+        self.name = name
+        self.launchOrder = launchOrder
+        self.isActive = isActive
+        self.isHidden = isHidden
+        self.windows = windows
+    }
+}
+
+public struct TaskbarItem: Sendable, Equatable, Identifiable {
+    public let id: String
+    public let name: String
+    public let label: String
+    public let isPinned: Bool
+    public let isRunning: Bool
+    public let isFrontmost: Bool
+    public let windows: [WindowSummary]
+    public let badge: String?
+
+    public init(id: String, name: String, label: String, isPinned: Bool, isRunning: Bool, isFrontmost: Bool, windows: [WindowSummary], badge: String?) {
+        self.id = id
+        self.name = name
+        self.label = label
+        self.isPinned = isPinned
+        self.isRunning = isRunning
+        self.isFrontmost = isFrontmost
+        self.windows = windows
+        self.badge = badge
+    }
+}
+
+public enum TaskbarItems {
+    /// 고정한 앱을 핀 순서대로, 이어서 고정하지 않은 실행 중 앱을 실행 순서대로 놓은 버튼 목록을 만듭니다.
+    /// `ownScreenOnly`가 true이면 중심이 `screenFrame` 안에 있는 창만 남기고, 남은 창이 없는 비고정 앱은 뺍니다.
+    public static func build(
+        pins: PinList,
+        apps: [AppSnapshot],
+        badges: [String: String],
+        screenFrame: CGRect?,
+        ownScreenOnly: Bool,
+        pinnedNames: [String: String] = [:]
+    ) -> [TaskbarItem] {
+        let sorted = apps.enumerated()
+            .sorted { ($0.element.launchOrder, $0.offset) < ($1.element.launchOrder, $1.offset) }
+            .map(\.element)
+        var byBundleID: [String: AppSnapshot] = [:]
+        for app in sorted {
+            if let id = app.bundleID, byBundleID[id] == nil { byBundleID[id] = app }
+        }
+
+        func filtered(_ windows: [WindowSummary]) -> [WindowSummary] {
+            guard ownScreenOnly, let screenFrame else { return windows }
+            return windows.filter { window in
+                guard let frame = window.frame else { return false }
+                return screenFrame.contains(CGPoint(x: frame.midX, y: frame.midY))
+            }
+        }
+
+        func item(id: String, snapshot: AppSnapshot?, isPinned: Bool, fallbackName: String) -> TaskbarItem {
+            let name = snapshot?.name ?? fallbackName
+            let windows = filtered(snapshot?.windows ?? [])
+            return TaskbarItem(
+                id: id,
+                name: name,
+                label: label(windows: windows, appName: name),
+                isPinned: isPinned,
+                isRunning: snapshot != nil,
+                isFrontmost: snapshot?.isActive ?? false,
+                windows: windows,
+                badge: badges[id]
+            )
+        }
+
+        var items = pins.bundleIDs.map { id in
+            item(id: id, snapshot: byBundleID[id], isPinned: true, fallbackName: pinnedNames[id] ?? id)
+        }
+        for app in sorted {
+            if let id = app.bundleID, pins.contains(id) { continue }
+            let id = app.bundleID ?? app.pid.map { "pid:\($0)" } ?? "name:\(app.name)"
+            let built = item(id: id, snapshot: app, isPinned: false, fallbackName: app.name)
+            if ownScreenOnly, screenFrame != nil, built.windows.isEmpty { continue }
+            items.append(built)
+        }
+        return items
+    }
+
+    private static func label(windows: [WindowSummary], appName: String) -> String {
+        let title = (windows.first(where: \.isFocused) ?? windows.first)?.title ?? ""
+        return title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? appName : title
+    }
+}
