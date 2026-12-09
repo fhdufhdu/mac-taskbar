@@ -7,13 +7,16 @@ public struct WindowSummary: Sendable, Equatable {
     public let isMinimized: Bool
     public let isFocused: Bool
     public let frame: CGRect?
+    /// 창 서버 번호(`CGWindowID`)입니다. 모르면 nil입니다.
+    public let windowNumber: UInt32?
 
-    public init(id: String, title: String, isMinimized: Bool, isFocused: Bool, frame: CGRect?) {
+    public init(id: String, title: String, isMinimized: Bool, isFocused: Bool, frame: CGRect?, windowNumber: UInt32? = nil) {
         self.id = id
         self.title = title
         self.isMinimized = isMinimized
         self.isFocused = isFocused
         self.frame = frame
+        self.windowNumber = windowNumber
     }
 }
 

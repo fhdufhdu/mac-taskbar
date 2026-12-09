@@ -15,6 +15,8 @@ struct WindowInfo: Sendable, Identifiable {
     let frame: CGRect?
     /// 앱의 포커스 창이면 true입니다.
     let isFocused: Bool
+    /// 창 서버 번호(`CGWindowID`)입니다. 읽지 못하면 nil입니다.
+    let windowNumber: CGWindowID?
 }
 
 /// 실행 중 앱의 창을 손쉬운 사용 알림으로 변화를 알아채 읽어 보관한다. 읽기는 메인 액터 밖에서 하며,
@@ -207,7 +209,8 @@ final class WindowsMonitor {
                     isMinimized: element.attribute(kAXMinimizedAttribute) == true,
                     isMain: element.attribute(kAXMainAttribute) == true,
                     frame: element.frame.map { ScreenCoordinates.flipped($0, primaryScreenHeight: primaryScreenHeight) },
-                    isFocused: focused.map { CFEqual($0.raw, element.raw) } ?? false)
+                    isFocused: focused.map { CFEqual($0.raw, element.raw) } ?? false,
+                    windowNumber: element.windowNumber)
             }
         }
     }

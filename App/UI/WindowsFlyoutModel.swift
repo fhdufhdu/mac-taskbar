@@ -70,7 +70,9 @@ final class WindowsFlyoutModel {
         let maxPixelSize = CGSize(width: thumbSize.width * scale, height: thumbSize.height * scale)
         for (pid, group) in Dictionary(grouping: latest, by: \.pid) {
             let summaries = group.map {
-                WindowSummary(id: $0.id, title: $0.title, isMinimized: $0.isMinimized, isFocused: $0.isFocused, frame: $0.frame)
+                WindowSummary(
+                    id: $0.id, title: $0.title, isMinimized: $0.isMinimized, isFocused: $0.isFocused,
+                    frame: $0.frame, windowNumber: $0.windowNumber)
             }
             let result = await provider.thumbnails(for: summaries, pid: pid, maxSize: maxPixelSize)
             images.merge(result) { _, new in new }

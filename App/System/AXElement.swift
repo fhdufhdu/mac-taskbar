@@ -1,5 +1,9 @@
 import ApplicationServices
 
+/// 손쉬운 사용 창 요소의 `CGWindowID`를 읽는 비공개 함수입니다. 공개 API에는 같은 일을 하는 함수가 없습니다.
+@_silgen_name("_AXUIElementGetWindow")
+private func _AXUIElementGetWindow(_ element: AXUIElement, _ windowID: UnsafeMutablePointer<CGWindowID>) -> AXError
+
 /// 손쉬운 사용 요소를 감싼 얇은 래퍼다. 읽기와 쓰기는 요소마다 짧은 응답 제한을 두어 응답 없는 앱이 호출한 쪽을 오래 막지 못하게 한다.
 struct AXElement: @unchecked Sendable {
     struct Failure: Error {
@@ -21,6 +25,13 @@ struct AXElement: @unchecked Sendable {
 
     /// 같은 요소는 호출 간에도 같은 값을 갖는다.
     var identity: CFHashCode { CFHash(raw) }
+
+    /// 창 요소의 창 서버 번호(`CGWindowID`)다. 창이 아니거나 읽지 못하면 nil이다.
+    var windowNumber: CGWindowID? {
+        var number: CGWindowID = 0
+        guard _AXUIElementGetWindow(raw, &number) == .success, number != 0 else { return nil }
+        return number
+    }
 
     func attribute<T>(_ name: String) -> T? {
         var value: CFTypeRef?

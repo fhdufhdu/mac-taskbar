@@ -9,7 +9,7 @@ final class ThumbnailProvider {
     private static let logger = Logger(subsystem: "app.taskbar.Taskbar", category: "thumbnails")
 
     /// `windows` 가운데 최소화되지 않은 창을 `maxSize`(픽셀) 안에 비율을 지켜 맞춘 이미지로 캡처해 창 ID별로 돌려줍니다.
-    /// `SCWindow`는 소유 프로세스(`pid`), 제목, 프레임이 가까운 순서로 맞춥니다.
+    /// `SCWindow`는 창 서버 번호가 같은 창으로 맞춥니다. 번호를 모르는 창만 제목과 프레임이 가까운 창으로 맞춥니다.
     func thumbnails(for windows: [WindowSummary], pid: Int32, maxSize: CGSize) async -> [String: CGImage] {
         let targets = windows.filter { !$0.isMinimized }
         guard !targets.isEmpty, ScreenRecordingPermission.isGranted else { return [:] }
@@ -50,8 +50,11 @@ final class ThumbnailProvider {
         }
     }
 
-    /// 제목이 같은 후보를 먼저 고르고, 그 안에서 프레임이 가장 가까운 후보의 위치를 돌려줍니다.
+    /// 창 서버 번호가 같은 후보의 위치를 돌려줍니다. 번호를 모르면 제목이 같은 후보를 먼저 고르고, 그 안에서 프레임이 가장 가까운 후보를 고릅니다.
     private static func bestMatch(for target: WindowSummary, in candidates: [SCWindow], primaryHeight: Double) -> Int? {
+        if let number = target.windowNumber {
+            return candidates.firstIndex { $0.windowID == number }
+        }
         let sameTitle = candidates.indices.filter { candidates[$0].title == target.title }
         let pool = sameTitle.isEmpty ? Array(candidates.indices) : sameTitle
         guard let frame = target.frame else { return pool.first }
