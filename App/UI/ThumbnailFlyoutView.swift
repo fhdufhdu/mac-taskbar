@@ -4,21 +4,15 @@ import TaskbarCore
 /// 화면 기록 권한이 있을 때 앱 버튼 위에 띄우는 창 썸네일 카드 목록입니다.
 struct ThumbnailFlyoutView: View {
     let model: WindowsFlyoutModel
-    @FocusState private var isFocused: Bool
 
     var body: some View {
         HStack(alignment: .top, spacing: DesignTokens.space8) {
             ForEach(model.windows) { window in
-                ThumbnailCard(model: model, window: window, thumbSize: model.thumbSize, isSelected: model.isSelected(window))
+                ThumbnailCard(model: model, window: window, thumbSize: model.thumbSize)
             }
         }
         .padding(DesignTokens.space4)
         .fixedSize()
-        .focusable()
-        .focusEffectDisabled()
-        .focused($isFocused)
-        .onAppear { isFocused = true }
-        .flyoutKeys(model: model, previous: .leftArrow, next: .rightArrow)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(model.appName) 창 미리보기")
     }
@@ -28,11 +22,8 @@ private struct ThumbnailCard: View {
     let model: WindowsFlyoutModel
     let window: WindowInfo
     let thumbSize: CGSize
-    let isSelected: Bool
     @State private var isHovering = false
     @State private var isPressed = false
-
-    private var showsClose: Bool { isHovering || isSelected }
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
@@ -41,7 +32,7 @@ private struct ThumbnailCard: View {
                 .accessibilityLabel(model.accessibilityTitle(of: window))
                 .accessibilityAddTraits(window.isFocused ? .isSelected : [])
                 .accessibilityAction(named: "닫기") { model.close(window) }
-            CloseButton(title: window.title, isVisible: showsClose) { model.close(window) }
+            CloseButton(title: window.title, isVisible: isHovering) { model.close(window) }
                 .padding(DesignTokens.space4)
         }
         .onHover {
@@ -72,13 +63,12 @@ private struct ThumbnailCard: View {
         .padding(DesignTokens.space4)
         .frame(width: thumbSize.width + 2 * DesignTokens.space4)
         .background(RoundedRectangle(cornerRadius: DesignTokens.radiusSm).fill(fill))
-        .flyoutFocusRing(isSelected, radius: DesignTokens.radiusSm)
         .contentShape(Rectangle())
     }
 
     private var fill: Color {
         if isPressed { return Theme.swiftUIColor(DesignTokens.itemPressed) }
-        return isHovering || isSelected ? Theme.swiftUIColor(DesignTokens.itemHover) : .clear
+        return isHovering ? Theme.swiftUIColor(DesignTokens.itemHover) : .clear
     }
 
     private var thumbnail: some View {
@@ -100,7 +90,7 @@ private struct ThumbnailCard: View {
     }
 }
 
-/// 카드 오른쪽 위의 창 닫기 버튼입니다. 포인터나 키보드 선택이 있을 때만 보이고, 접근성에는 항상 있습니다.
+/// 카드 오른쪽 위의 창 닫기 버튼입니다. 포인터가 카드 위에 있을 때만 보이고, 접근성에는 항상 있습니다.
 private struct CloseButton: View {
     let title: String
     let isVisible: Bool

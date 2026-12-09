@@ -59,7 +59,7 @@ final class TaskbarStore {
             self?.badges = byBundleID
         }
         windowsMonitor.onChange = { [weak self] in self?.rebuildSnapshots() }
-        windowsMonitor.start(apps: { [weak self] in self?.runningApps ?? [] }, onChange: { _ in })
+        windowsMonitor.start(apps: { [weak self] in self?.runningApps ?? [] })
         appsMonitor.start { [weak self] apps in
             guard let self else { return }
             runningApps = apps
@@ -203,7 +203,7 @@ final class TaskbarStore {
         if updated != pins { pins = updated }
     }
 
-    /// 고정한 앱을 `offset`칸 옮깁니다(Option+화살표).
+    /// 고정한 앱을 `offset`칸 옮깁니다. VoiceOver 순서 이동 동작이 씁니다.
     func movePinned(_ id: String, by offset: Int) {
         var updated = pins
         updated.movePinned(id, by: offset)

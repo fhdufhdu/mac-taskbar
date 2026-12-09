@@ -57,15 +57,14 @@ final class FlyoutController {
     var menuOwner: String? { presented?.kind == .menu ? presented?.owner : nil }
 
     /// `content`를 `anchor` 위에 엽니다. 이미 열려 있는 플라이아웃은 먼저 닫습니다.
-    /// 메뉴와 `takesKeyFocus`가 true인 플라이아웃만 키 창이 되며(방향키·Enter·Esc), 나머지는 키 포커스를 가져가지 않습니다.
+    /// 메뉴만 키 창이 되며(방향키·Enter·Esc), 나머지는 키 포커스를 가져가지 않습니다.
     func show(
-        content: NSView, anchor: CGRect, barTop: CGFloat, on screen: NSScreen, kind: FlyoutKind, owner: String,
-        takesKeyFocus: Bool = false
+        content: NSView, anchor: CGRect, barTop: CGFloat, on screen: NSScreen, kind: FlyoutKind, owner: String
     ) {
         cancelTimers()
         dismissImmediately()
 
-        let keyable = kind == .menu || takesKeyFocus
+        let keyable = kind == .menu
         let chrome = FlyoutChrome(content: content, kind: kind)
         let contentFrame = FlyoutPlacement.frame(
             size: chrome.cardSize, anchor: anchor, barTop: barTop, screenFrame: screen.frame)
@@ -230,11 +229,11 @@ final class FlyoutController {
 
     private func flyoutHoverChanged(_ inside: Bool) {
         guard presented?.kind != .menu else { return }
-        if inside { closeTask?.cancel() } else { scheduleClose() }
+        if inside { closeTask?.cancel() } else { scheduleClose(leavingButton: true) }
     }
 
     /// 열려 있는 플라이아웃의 닫기를 예약합니다. 미리보기는 설정한 시간을, 이름표는 `closeDelay`를 기다립니다.
-    /// 버튼을 떠나 미리보기로 옮겨 가는 동안(8pt 간격) 닫히지 않도록, 버튼을 떠난 경우에는 `Motion.fast` 이상 기다립니다.
+    /// 버튼과 미리보기 사이(8pt 간격)를 오가는 동안 닫히거나 깜빡이지 않도록, 미리보기에서 버튼으로 돌아가는 경우를 포함해 둘 중 하나를 떠난 경우에는 `Motion.fast` 이상 기다립니다.
     private func scheduleClose(leavingButton: Bool = false) {
         closeTask?.cancel()
         var delay = DesignTokens.Motion.closeDelay

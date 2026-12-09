@@ -6,7 +6,6 @@ struct WindowListFlyoutView: View {
     private static let width: CGFloat = 280
 
     let model: WindowsFlyoutModel
-    @FocusState private var isFocused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -18,17 +17,12 @@ struct WindowListFlyoutView: View {
                 .frame(height: DesignTokens.menuItemHeight, alignment: .leading)
                 .accessibilityAddTraits(.isHeader)
             ForEach(model.windows) { window in
-                WindowRow(model: model, window: window, isSelected: model.isSelected(window))
+                WindowRow(model: model, window: window)
             }
         }
         .padding(DesignTokens.space4)
         .frame(width: Self.width)
         .fixedSize(horizontal: false, vertical: true)
-        .focusable()
-        .focusEffectDisabled()
-        .focused($isFocused)
-        .onAppear { isFocused = true }
-        .flyoutKeys(model: model, previous: .upArrow, next: .downArrow)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(model.appName) 창 목록")
     }
@@ -37,7 +31,6 @@ struct WindowListFlyoutView: View {
 private struct WindowRow: View {
     let model: WindowsFlyoutModel
     let window: WindowInfo
-    let isSelected: Bool
     @State private var isHovering = false
     @State private var isPressed = false
 
@@ -75,12 +68,11 @@ private struct WindowRow: View {
         .padding(.horizontal, DesignTokens.space12)
         .frame(height: DesignTokens.menuItemHeight)
         .background(RoundedRectangle(cornerRadius: DesignTokens.radiusSm).fill(fill))
-        .flyoutFocusRing(isSelected, radius: DesignTokens.radiusSm)
         .contentShape(Rectangle())
     }
 
     private var fill: Color {
         if isPressed { return Theme.swiftUIColor(DesignTokens.itemPressed) }
-        return isHovering || isSelected ? Theme.swiftUIColor(DesignTokens.itemHover) : .clear
+        return isHovering ? Theme.swiftUIColor(DesignTokens.itemHover) : .clear
     }
 }

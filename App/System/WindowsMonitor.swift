@@ -36,7 +36,6 @@ final class WindowsMonitor {
     ]
 
     private var apps: @MainActor () -> [RunningApp] = { [] }
-    private var onMinimizedChange: @MainActor ([MinimizedWindow]) -> Void = { _ in }
     private var task: Task<Void, Never>?
     private var debounceTask: Task<Void, Never>?
     private lazy var registry = AXAppObserverRegistry(
@@ -46,7 +45,6 @@ final class WindowsMonitor {
     private var pending: Set<Int32> = []
     private var observedWindows: [Int32: Set<String>] = [:]
     private var windowsByPid: [Int32: [WindowInfo]] = [:]
-    private var minimized: [MinimizedWindow] = []
     /// 앱별 읽기 세대입니다. 읽기를 시작하거나 알림이 올 때 올라가고, 결과는 세대가 그대로일 때만 반영합니다.
     private var generations: [Int32: Int] = [:]
     private var wasGranted = false
@@ -55,14 +53,10 @@ final class WindowsMonitor {
     var onChange: (@MainActor () -> Void)?
 
     /// 앱마다 손쉬운 사용 알림을 받아 그 앱의 창만 다시 읽는다. 놓친 알림에 대비해 5초마다 전체를 다시 읽는다.
-    /// 읽기는 메인 액터 밖에서 하고, 최소화한 창 목록이 바뀐 때만 `onMinimizedChange`를 부른다.
-    func start(
-        apps: @escaping @MainActor () -> [RunningApp],
-        onChange onMinimizedChange: @escaping @MainActor ([MinimizedWindow]) -> Void
-    ) {
+    /// 읽기는 메인 액터 밖에서 한다.
+    func start(apps: @escaping @MainActor () -> [RunningApp]) {
         stop()
         self.apps = apps
-        self.onMinimizedChange = onMinimizedChange
         task = Task { [weak self] in
             var ticks = 0
             while !Task.isCancelled {
@@ -94,7 +88,7 @@ final class WindowsMonitor {
         defer { wasGranted = granted }
         guard granted else {
             removeAllObservers()
-            if !windowsByPid.isEmpty || !minimized.isEmpty {
+            if !windowsByPid.isEmpty {
                 windowsByPid = [:]
                 publish()
             }
@@ -178,33 +172,12 @@ final class WindowsMonitor {
     }
 
     private func publish() {
-        let current = AccessibilityPermission.isGranted ? apps() : []
-        let updated = current.flatMap { app in
-            (windowsByPid[app.pid] ?? []).filter(\.isMinimized).map {
-                MinimizedWindow(id: $0.id, pid: $0.pid, title: $0.title)
-            }
-        }
-        if updated != minimized {
-            minimized = updated
-            onMinimizedChange(updated)
-        }
         onChange?()
     }
 
     /// 마지막 읽기 때의 창 목록입니다. 손쉬운 사용 호출 없이 보관한 값을 돌려줍니다.
     func windows(pid: Int32) -> [WindowInfo] {
         windowsByPid[pid] ?? []
-    }
-
-    /// 최소화를 풀고 앱을 앞으로 가져온다.
-    func restore(_ window: MinimizedWindow) {
-        guard let info = windowsByPid[window.pid]?.first(where: { $0.id == window.id }) else { return }
-        AppActions.restore(info)
-    }
-
-    /// 창을 앞으로 가져온다. 최소화한 창이면 먼저 복원한다.
-    func focus(_ window: WindowInfo) {
-        window.isMinimized ? AppActions.restore(window) : AppActions.raise(window)
     }
 
     private nonisolated static let exclusionLogger = Logger(subsystem: "app.taskbar.Taskbar", category: "window-filter")

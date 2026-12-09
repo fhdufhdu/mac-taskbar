@@ -232,7 +232,7 @@ final class TrashService {
         alert.alertStyle = .warning
         alert.messageText = "휴지통을 비우지 못했습니다"
         if isAutomationDenied(message) {
-            alert.informativeText = "Finder를 제어할 권한이 필요합니다. 시스템 설정 > 개인정보 보호 및 보안 > 자동화에서 Taskbar가 Finder를 제어하도록 허용해 주세요."
+            alert.informativeText = "Finder를 제어할 권한이 필요합니다. 시스템 설정 > 개인정보 보호 및 보안 > 자동화에서 Taskbar가 Finder를 제어하도록 허용해야 합니다."
         } else {
             alert.informativeText = message.trimmingCharacters(in: .whitespacesAndNewlines)
         }

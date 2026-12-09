@@ -27,19 +27,4 @@ extension View {
             }
         }
     }
-
-    /// 창 플라이아웃의 키보드 조작입니다. 이전·다음 화살표, Enter·Space로 선택, Delete·⌘W로 선택한 창 닫기.
-    func flyoutKeys(model: WindowsFlyoutModel, previous: KeyEquivalent, next: KeyEquivalent) -> some View {
-        onKeyPress(phases: .down) { press in
-            switch press.key {
-            case previous: model.moveSelection(by: -1)
-            case next: model.moveSelection(by: 1)
-            case .return, .space: model.activateSelected()
-            case .delete, .deleteForward: model.closeSelected()
-            case KeyEquivalent("w") where press.modifiers.contains(.command): model.closeSelected()
-            default: return .ignored
-            }
-            return .handled
-        }
-    }
 }

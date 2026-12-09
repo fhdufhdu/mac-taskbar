@@ -67,7 +67,8 @@ enum NewWindowMenu {
               let menuBar = AXElement(application: pid).element(kAXMenuBarAttribute) else { return nil }
         // 첫 메뉴는 Apple 메뉴라 건너뜁니다.
         for barItem in menuBar.elements(kAXChildrenAttribute).dropFirst() {
-            guard !timedOut(), let menu = barItem.elements(kAXChildrenAttribute).first else { return nil }
+            guard !timedOut() else { return nil }
+            guard let menu = barItem.elements(kAXChildrenAttribute).first else { continue }
             let items = menu.elements(kAXChildrenAttribute)
             let candidates = items.map { timedOut() ? MenuItemCandidate(title: "", cmdChar: nil, cmdModifiers: nil, isEnabled: false) : candidate($0) }
             if let index = NewWindowMenuItem.pick(from: candidates) { return Item(element: items[index], pid: pid) }
