@@ -32,6 +32,8 @@ public struct TaskbarSettings: Codable, Equatable, Sendable {
         didSet { previewCloseDelayMs = Self.clampedDelay(previewCloseDelayMs) }
     }
     public var appearance: AppearanceMode
+    /// 포인터를 올린 채 누르는 Q·W 단축키를 쓰는지 여부이다.
+    public var hoverKeysEnabled: Bool
 
     public static let previewDelayRange = 0...2000
     public static let defaultPreviewDelayMs = 500
@@ -49,7 +51,8 @@ public struct TaskbarSettings: Codable, Equatable, Sendable {
         smallButtons: SmallButtons = .never,
         previewDelayMs: Int = TaskbarSettings.defaultPreviewDelayMs,
         previewCloseDelayMs: Int = TaskbarSettings.defaultPreviewCloseDelayMs,
-        appearance: AppearanceMode = .system
+        appearance: AppearanceMode = .system,
+        hoverKeysEnabled: Bool = true
     ) {
         self.hideDock = hideDock
         self.showOnlyOwnScreenWindows = showOnlyOwnScreenWindows
@@ -59,6 +62,7 @@ public struct TaskbarSettings: Codable, Equatable, Sendable {
         self.previewDelayMs = Self.clampedDelay(previewDelayMs)
         self.previewCloseDelayMs = Self.clampedDelay(previewCloseDelayMs)
         self.appearance = appearance
+        self.hoverKeysEnabled = hoverKeysEnabled
     }
 
     public init(from decoder: any Decoder) throws {
@@ -75,5 +79,6 @@ public struct TaskbarSettings: Codable, Equatable, Sendable {
         previewCloseDelayMs = Self.clampedDelay(
             try container.decodeIfPresent(Int.self, forKey: .previewCloseDelayMs) ?? defaults.previewCloseDelayMs)
         appearance = (try? container.decodeIfPresent(AppearanceMode.self, forKey: .appearance)) ?? defaults.appearance
+        hoverKeysEnabled = try container.decodeIfPresent(Bool.self, forKey: .hoverKeysEnabled) ?? defaults.hoverKeysEnabled
     }
 }

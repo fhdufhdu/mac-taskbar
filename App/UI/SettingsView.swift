@@ -23,7 +23,7 @@ struct SettingsView: View {
                 LabeledContent {
                     Button("독 복원", action: restoreDock)
                 } label: {
-                    Text("독이 사라진 채 남았을 때 누르세요.")
+                    Text("독이 사라진 채 남았을 때 독을 되살립니다.")
                 }
             }
             Section("작업표시줄") {
@@ -45,6 +45,7 @@ struct SettingsView: View {
                 }
                 DelayField(title: "미리보기 표시 지연", value: $store.settings.previewDelayMs, isOwnWindow: isOwnWindow)
                 DelayField(title: "미리보기 닫힘 지연", value: $store.settings.previewCloseDelayMs, isOwnWindow: isOwnWindow)
+                Toggle("호버 단축키(Q·W) 사용", isOn: $store.settings.hoverKeysEnabled)
                 Toggle("자기 화면에 있는 창만 표시", isOn: $store.settings.showOnlyOwnScreenWindows)
             }
             Section("권한") {

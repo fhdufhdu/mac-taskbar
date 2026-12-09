@@ -158,6 +158,11 @@ final class ScreenModel {
         if items != newItems { items = newItems }
         if layout != newLayout { layout = newLayout }
         HoverKeyTap.shared.clearButtonTarget(unlessRunning: runningIDs)
+        if let layout = layout, let hovered = HoverKeyTap.shared.buttonTargetItemID,
+           let index = newItems.firstIndex(where: { $0.id == hovered }), layout.buttonFrames.indices.contains(index),
+           let anchor = placement(frame: layout.buttonFrames[index], barHeight: layout.barHeight)?.anchor {
+            HoverKeyTap.shared.clearButtonTarget(itemID: hovered, unlessAnchor: anchor)
+        }
         if let drag {
             let index = newItems.firstIndex { $0.id == drag.id }
             let frame = index.flatMap { newLayout.buttonFrames.indices.contains($0) ? newLayout.buttonFrames[$0] : nil }
@@ -243,7 +248,7 @@ struct TaskbarView: View {
         if item.isRunning, !item.windows.isEmpty {
             let delay = Double(store.settings.settings.previewDelayMs) / 1000
             flyoutHover = hover(owner: item.id, frame: frame, barHeight: barHeight, kind: .preview, delay: delay) { screen in
-                WindowsFlyout.makeContent(for: item, store: store, screen: screen, keyboard: false)
+                WindowsFlyout.makeContent(for: item, store: store, screen: screen)
             }
         } else {
             flyoutHover = tooltipHover(owner: item.id, frame: frame, barHeight: barHeight) { item.name }

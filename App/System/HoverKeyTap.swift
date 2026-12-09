@@ -28,8 +28,14 @@ final class HoverKeyTap {
     /// 탭을 만들지 못했을 때의 손쉬운 사용 권한 상태입니다. 권한 상태가 바뀔 때까지 다시 만들지 않습니다.
     private var failedWithTrust: Bool?
 
+    /// 호버 단축키를 쓰는지 여부입니다. 끄면 대상을 비우고 `enter`가 아무 일도 하지 않습니다.
+    var isAllowed = true {
+        didSet { if !isAllowed { clear() } }
+    }
+
     /// 포인터가 `target` 위에 올라왔을 때 부릅니다. 탭을 켭니다.
     func enter(_ target: Target) {
+        guard isAllowed else { return }
         self.target = target
         setEnabled(true)
     }
@@ -56,14 +62,31 @@ final class HoverKeyTap {
         clear()
     }
 
+    /// 대상이 앱 버튼이면 그 버튼의 id입니다.
+    var buttonTargetItemID: String? {
+        target?.kind == .appButton ? target?.itemID : nil
+    }
+
+    /// 대상이 `itemID` 버튼이고 그 버튼의 영역이 `anchor`와 다르면(버튼이 옮겨졌음) 비웁니다.
+    func clearButtonTarget(itemID: String, unlessAnchor anchor: CGRect) {
+        guard let target, target.kind == .appButton, target.itemID == itemID, target.rect != anchor else { return }
+        clear()
+    }
+
+    /// 포인터 아래의 가장 위 창이 이 앱의 패널(작업표시줄·플라이아웃)인지 알려 줍니다.
+    private static var pointerIsOverOwnPanel: Bool {
+        let number = NSWindow.windowNumber(at: NSEvent.mouseLocation, belowWindowWithWindowNumber: 0)
+        return NSApp.window(withWindowNumber: number) is NSPanel
+    }
+
     /// 키 하나를 처리합니다. 삼켜야 하면 true를 돌려줍니다. 탭 콜백과 같은 경로입니다.
-    /// 포인터가 대상 영역 밖이면 대상을 비우고 키를 넘깁니다. 우클릭 메뉴가 열려 있는 동안 앱 버튼 대상은 키를 받지 않습니다.
+    /// 포인터가 대상 영역 밖이거나 포인터 아래의 가장 위 창이 이 앱의 패널이 아니면 대상을 비우고 키를 넘깁니다. 우클릭 메뉴가 열려 있는 동안 앱 버튼 대상은 키를 받지 않습니다.
     /// 종료·창 닫기를 실행한 뒤에는 대상을 비웁니다.
     func dispatch(keyCode: UInt16, flags: CGEventFlags, isRepeat: Bool) -> Bool {
         guard let target else { return false }
         if target.kind == .appButton, FlyoutController.shared.menuOwner != nil { return false }
         let decision = HoverKeys.decide(
-            target: target.kind, pointerInside: target.rect.contains(NSEvent.mouseLocation),
+            target: target.kind, pointerInside: target.rect.contains(NSEvent.mouseLocation) && Self.pointerIsOverOwnPanel,
             character: KeyCharacterTranslator.shared.character(forKeyCode: keyCode),
             hasModifiers: !flags.isDisjoint(with: Self.modifierMask), isRepeat: isRepeat)
         switch decision {

@@ -87,6 +87,7 @@ final class TaskbarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         windowAvoider.start()
         trackHideDock()
         trackAppearance()
+        trackHoverKeys()
         FlyoutController.shared.previewCloseDelay = { [store] in Double(store.settings.previewCloseDelayMs) / 1000 }
         installTerminationSignalHandler()
         Self.logger.info("launch finished, status item installed")
@@ -110,6 +111,16 @@ final class TaskbarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
             Task { @MainActor in self?.trackAppearance() }
         }
         Theme.apply(mode)
+    }
+
+    /// 호버 단축키 설정이 바뀔 때마다 키 입력 탭에 반영합니다. 처음 호출할 때도 현재 설정을 반영합니다.
+    private func trackHoverKeys() {
+        let enabled = withObservationTracking {
+            store.settings.hoverKeysEnabled
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.trackHoverKeys() }
+        }
+        HoverKeyTap.shared.isAllowed = enabled
     }
 
     /// SIGTERM을 일반 종료 경로로 보내 독을 되돌린 뒤 끝냅니다.

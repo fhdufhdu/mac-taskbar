@@ -17,15 +17,3 @@ public struct RunningApp: Sendable, Equatable {
         self.isHidden = isHidden
     }
 }
-
-public struct MinimizedWindow: Identifiable, Sendable, Equatable {
-    public let id: String
-    public let pid: Int32
-    public let title: String
-
-    public init(id: String, pid: Int32, title: String) {
-        self.id = id
-        self.pid = pid
-        self.title = title
-    }
-}

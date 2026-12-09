@@ -84,3 +84,14 @@ import Testing
     let unknown = try JSONDecoder().decode(TaskbarSettings.self, from: Data(#"{"appearance":"sepia"}"#.utf8))
     #expect(unknown.appearance == .system)
 }
+
+@Test func hoverKeysEnabledMissingKeyIsTrue() throws {
+    let decoded = try JSONDecoder().decode(TaskbarSettings.self, from: Data(#"{"showLabels":false}"#.utf8))
+    #expect(decoded.hoverKeysEnabled)
+    #expect(TaskbarSettings().hoverKeysEnabled)
+}
+
+@Test func hoverKeysEnabledDecodesStoredValue() throws {
+    let off = try JSONDecoder().decode(TaskbarSettings.self, from: Data(#"{"hoverKeysEnabled":false}"#.utf8))
+    #expect(!off.hoverKeysEnabled)
+}
