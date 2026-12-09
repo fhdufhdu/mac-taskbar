@@ -62,7 +62,7 @@ struct TaskbarButtonView: View {
             icon
             if showsLabel {
                 Text(item.label)
-                    .font(.system(size: 12))
+                    .font(.system(size: TaskbarMetrics.captionFontSize))
                     .foregroundStyle(Theme.swiftUIColor(DesignTokens.textPrimary))
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -123,20 +123,21 @@ private struct BadgeView: View {
         Int(value).map { $0 > 99 ? "99+" : String($0) }
     }
 
-    private var ring: CGFloat { isCompact ? 1 : 2 }
+    private var badgeSize: CGFloat { isCompact ? TaskbarMetrics.badgeSizeCompact : DesignTokens.badgeSize }
+
+    private var ring: CGFloat { isCompact ? TaskbarMetrics.badgeRingCompact : TaskbarMetrics.badgeRing }
 
     var body: some View {
         Group {
             if let number {
                 Text(number)
-                    .font(.system(size: isCompact ? 8 : 10, weight: .bold))
+                    .font(.system(size: isCompact ? TaskbarMetrics.badgeFontSizeCompact : TaskbarMetrics.badgeFontSize, weight: .bold))
                     .foregroundStyle(Theme.swiftUIColor(DesignTokens.badgeFg))
-                    .padding(.horizontal, isCompact ? 3 : 4)
-                    .frame(minWidth: isCompact ? 12 : DesignTokens.badgeSize,
-                           minHeight: isCompact ? 12 : DesignTokens.badgeSize)
+                    .padding(.horizontal, isCompact ? TaskbarMetrics.badgePaddingXCompact : TaskbarMetrics.badgePaddingX)
+                    .frame(minWidth: badgeSize, minHeight: badgeSize)
                     .background(Capsule().fill(Theme.swiftUIColor(DesignTokens.badgeBg)))
             } else {
-                Circle().fill(Theme.swiftUIColor(DesignTokens.badgeBg)).frame(width: 8, height: 8)
+                Circle().fill(Theme.swiftUIColor(DesignTokens.badgeBg)).frame(width: TaskbarMetrics.badgeDotSize, height: TaskbarMetrics.badgeDotSize)
             }
         }
         .padding(ring)

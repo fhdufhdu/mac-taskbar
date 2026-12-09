@@ -24,6 +24,8 @@ final class TaskbarStore {
     /// 앱을 처음 본 순서입니다. 앱을 실행하는 동안 유지합니다.
     @ObservationIgnored private var launchOrders: [Int32: Int] = [:]
     @ObservationIgnored private var pinnedNames: [String: String] = [:]
+    /// 이름을 이미 찾아 본 핀입니다. 찾지 못한 핀도 다시 찾지 않습니다.
+    @ObservationIgnored private var lookedUpPinNames: Set<String> = []
     @ObservationIgnored private var icons: [String: NSImage] = [:]
     @ObservationIgnored private var accessibilityObserver: (any NSObjectProtocol)?
 
@@ -78,7 +80,7 @@ final class TaskbarStore {
     }
 
     private func rebuildSnapshots() {
-        snapshots = runningApps.map { app in
+        let updated = runningApps.map { app in
             AppSnapshot(
                 bundleID: app.bundleIdentifier,
                 pid: app.pid,
@@ -90,6 +92,14 @@ final class TaskbarStore {
                     WindowSummary(id: $0.id, title: $0.title, isMinimized: $0.isMinimized,
                                   isFocused: $0.isFocused, frame: $0.frame)
                 })
+        }
+        if !Self.sameSnapshots(updated, snapshots) { snapshots = updated }
+    }
+
+    private static func sameSnapshots(_ lhs: [AppSnapshot], _ rhs: [AppSnapshot]) -> Bool {
+        lhs.count == rhs.count && zip(lhs, rhs).allSatisfy { a, b in
+            a.bundleID == b.bundleID && a.pid == b.pid && a.name == b.name && a.launchOrder == b.launchOrder
+                && a.isActive == b.isActive && a.isHidden == b.isHidden && a.windows == b.windows
         }
     }
 
@@ -103,7 +113,8 @@ final class TaskbarStore {
     /// 실행 중이 아닌 핀의 표시 이름을 앱 파일 이름에서 읽습니다.
     private func names(forPinsNotIn apps: [AppSnapshot]) -> [String: String] {
         let running = Set(apps.compactMap(\.bundleID))
-        for id in pins.bundleIDs where !running.contains(id) && pinnedNames[id] == nil {
+        for id in pins.bundleIDs where !running.contains(id) && !lookedUpPinNames.contains(id) {
+            lookedUpPinNames.insert(id)
             guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { continue }
             let name = FileManager.default.displayName(atPath: url.path)
             pinnedNames[id] = name.hasSuffix(".app") ? String(name.dropLast(4)) : name

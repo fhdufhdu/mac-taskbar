@@ -31,8 +31,8 @@ struct TaskbarView: View {
                 }
                 Rectangle()
                     .fill(Theme.swiftUIColor(DesignTokens.divider))
-                    .frame(width: 1, height: layout.sizeClass == .compact ? 16 : 24)
-                    .offset(x: layout.dividerX, y: (layout.barHeight - (layout.sizeClass == .compact ? 16 : 24)) / 2)
+                    .frame(width: TaskbarMetrics.dividerWidth, height: TaskbarMetrics.dividerHeight)
+                    .offset(x: layout.dividerX, y: (layout.barHeight - TaskbarMetrics.dividerHeight) / 2)
                 TrashButtonView(frame: layout.trashFrame, sizeClass: layout.sizeClass)
                     .offset(x: layout.trashFrame.minX, y: layout.trashFrame.minY)
             }

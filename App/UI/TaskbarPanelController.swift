@@ -18,10 +18,11 @@ private final class TaskbarHostingView: NSHostingView<TaskbarView> {
 @MainActor
 final class TaskbarPanelController {
     private static let logger = Logger(subsystem: "app.taskbar.Taskbar", category: "panels")
-    private static let labelFont = NSFont.systemFont(ofSize: 12)
 
     private let store: TaskbarStore
     private var models: [CGDirectDisplayID: ScreenModel] = [:]
+    /// 화면별 직전 크기 등급입니다. 관찰 대상이 아니므로 `refresh()`가 스스로를 다시 부르지 않습니다.
+    private var sizeClasses: [CGDirectDisplayID: SizeClass] = [:]
     private var reservations: [CGDirectDisplayID: CGFloat] = [:]
     private var screenObserver: (any NSObjectProtocol)?
 
@@ -53,7 +54,10 @@ final class TaskbarPanelController {
         let removed = panels.keys.filter { screens[$0] == nil }
         for id in removed {
             panels[id]?.orderOut(nil)
+            panels[id]?.contentView = nil
+            panels[id]?.close()
             panels[id] = nil
+            sizeClasses[id] = nil
             models[id] = nil
             reservations[id] = nil
         }
@@ -106,7 +110,8 @@ final class TaskbarPanelController {
                 barWidth: screen.frame.width,
                 labelWidths: items.map(labelWidth),
                 settings: store.settings.settings,
-                previousSizeClass: model.layout?.sizeClass ?? .regular))
+                previousSizeClass: sizeClasses[id] ?? .regular))
+            sizeClasses[id] = result.sizeClass
             model.apply(items: items, layout: result)
             let frame = NSRect(x: screen.frame.minX, y: screen.frame.minY, width: screen.frame.width,
                                height: result.barHeight)
@@ -122,7 +127,7 @@ final class TaskbarPanelController {
     /// 실행 중이 아닌 버튼은 레이블을 그리지 않으므로 nil입니다.
     private func labelWidth(for item: TaskbarItem) -> CGFloat? {
         guard item.isRunning else { return nil }
-        return ceil((item.label as NSString).size(withAttributes: [.font: Self.labelFont]).width)
+        return ceil((item.label as NSString).size(withAttributes: [.font: TaskbarMetrics.captionFont]).width)
     }
 
     private func displayID(of screen: NSScreen) -> CGDirectDisplayID? {
