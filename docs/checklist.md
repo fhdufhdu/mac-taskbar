@@ -2,7 +2,7 @@
 
 Taskbar 최종 빌드(BASE 96767b2)를 `docs/intent.md`의 완료 기준과 구현 계획의 Review Focus에 비추어 점검한 결과입니다. 점검은 입력 장치(마우스·키보드)와 시스템 설정을 건드리지 않고 했습니다. 그래서 실제 클릭·키 입력·모니터 연결처럼 사람 손이 필요한 항목은 "확인하지 못함"으로 두고 아래 "사용자 확인 필요"에 모았습니다.
 
-- `swift test`(TaskbarCore): 162개 테스트, 12개 스위트 통과
+- `swift test`(TaskbarCore): 164개 테스트, 12개 스위트 통과
 - Release 서명 빌드(`le run apple-signing -- scripts/build-signed.sh Release`): 성공, 로그 `.superpowers/sdd/2026-12-09-taskbar/evidence/task-17/release-build.log`
 - 점검 시점에 Mac 화면이 잠겨 있어 이번 점검에서는 스크린샷을 새로 찍지 못했습니다. 화면 증거는 이전 Task가 모은 파일을 인용합니다.
 
