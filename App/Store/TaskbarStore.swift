@@ -63,6 +63,7 @@ final class TaskbarStore {
         appsMonitor.start { [weak self] apps in
             guard let self else { return }
             runningApps = apps
+            QuittingApps.shared.prune(running: Set(apps.map(\.pid)))
             for app in apps where launchOrders[app.pid] == nil {
                 launchOrders[app.pid] = launchOrders.count
             }

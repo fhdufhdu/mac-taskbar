@@ -31,6 +31,11 @@ struct TaskbarButtonView: View {
     private var minWidth: CGFloat { isCompact ? DesignTokens.buttonMinWidthCompact : DesignTokens.buttonMinWidth }
     private var paddingX: CGFloat { isCompact ? DesignTokens.buttonPaddingXCompact : DesignTokens.buttonPaddingX }
     private var showsLabel: Bool { labelMode != .hidden && item.isRunning && frame.width > minWidth }
+    /// 작업표시줄에서 종료를 요청한 앱이 아직 끝나지 않았으면 true입니다.
+    private var isQuitting: Bool {
+        let pids = store.pids(for: item)
+        return !pids.isEmpty && pids.allSatisfy(QuittingApps.shared.pids.contains)
+    }
 
     var body: some View {
         let _ = store.accessibilityRevision
@@ -69,6 +74,7 @@ struct TaskbarButtonView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityHidden(isClipped)
         .accessibilityLabel(item.accessibilityLabel)
+        .accessibilityValue(isQuitting ? "종료 중" : "")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { onActivate() }
         .accessibilityAction(.showMenu) { onContextMenu() }
@@ -127,6 +133,7 @@ struct TaskbarButtonView: View {
             .resizable()
             .interpolation(.high)
             .frame(width: iconSize, height: iconSize)
+            .opacity(isQuitting ? TaskbarMetrics.quittingIconOpacity : 1)
             .scaleEffect(isPressed ? 0.9 : 1)
             .animation(motion(DesignTokens.Motion.fast), value: isPressed)
             .overlay(alignment: .topLeading) {

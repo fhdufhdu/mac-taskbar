@@ -92,9 +92,10 @@ enum AppActions {
         NSRunningApplication(processIdentifier: pid)?.hide()
     }
 
-    /// `force`가 true면 앱의 응답과 무관하게 즉시 끝냅니다.
+    /// `force`가 true면 앱의 응답과 무관하게 즉시 끝냅니다. 앱이 끝날 때까지 버튼은 종료 중으로 흐리게 보입니다.
     static func quit(pid: Int32, force: Bool) {
         guard let app = NSRunningApplication(processIdentifier: pid) else { return }
+        QuittingApps.shared.mark(pid)
         if force { app.forceTerminate() } else { app.terminate() }
     }
 

@@ -3,6 +3,9 @@ import TaskbarCore
 
 /// 작업표시줄 안에서 DesignTokens에 없는 치수입니다. 값은 design/project/README.md와 tokens.json의 `type` 글자 스타일에서 옵니다.
 enum TaskbarMetrics {
+    /// 종료 중인 앱 아이콘의 불투명도입니다. 이름표 글자는 흐리게 하지 않아 대비를 지킵니다.
+    static let quittingIconOpacity: Double = 0.4
+
     /// 버튼을 누른 채 이 거리 이상 움직이면 클릭이 아니라 끌기로 봅니다(DragReorder).
     static let dragStartDistance: CGFloat = 4
 
