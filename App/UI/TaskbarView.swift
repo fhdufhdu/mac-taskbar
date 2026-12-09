@@ -43,7 +43,14 @@ final class ScreenModel {
         guard let drag else { return }
         let target = dropIndex
         self.drag = nil
-        if let target { store.dropOnPins(drag.id, atInsertionIndex: target) }
+        if let target, items.contains(where: { $0.id == drag.id }) {
+            store.dropOnPins(drag.id, atInsertionIndex: target)
+        }
+    }
+
+    /// 끌기를 아무것도 바꾸지 않고 끝냅니다.
+    func dragCancelled(id: String) {
+        if drag?.id == id { drag = nil }
     }
 
     /// 끄는 중이면 놓을 자리를 반영한 버튼 프레임입니다. 끄는 버튼은 포인터를 따라 앱 영역 안에서 움직입니다.
@@ -61,7 +68,7 @@ final class ScreenModel {
         var x = minX
         for index in order {
             if index != from { frames[index].origin.x = x }
-            x += layout.buttonFrames[index].width + DesignTokens.space2
+            x += layout.buttonFrames[index].width + TaskbarLayout.buttonGap
         }
         return frames
     }
@@ -104,6 +111,11 @@ final class ScreenModel {
     func apply(items newItems: [TaskbarItem], layout newLayout: LayoutResult) {
         if items != newItems { items = newItems }
         if layout != newLayout { layout = newLayout }
+        if let drag {
+            let index = newItems.firstIndex { $0.id == drag.id }
+            let frame = index.flatMap { newLayout.buttonFrames.indices.contains($0) ? newLayout.buttonFrames[$0] : nil }
+            if frame != drag.startFrame { self.drag = nil }
+        }
     }
 }
 
@@ -129,6 +141,7 @@ struct TaskbarView: View {
                         onDragEnd: { withAnimation(reorderAnimation) { model.dragEnded(store: store) } })
                         .offset(x: frame.minX, y: frame.minY - (isDragged ? TaskbarMetrics.dragLift : 0))
                         .zIndex(isDragged ? 1 : 0)
+                        .onDisappear { model.dragCancelled(id: item.id) }
                         .animation(isDragged ? nil : reorderAnimation, value: frame.minX)
                 }
                 Rectangle()

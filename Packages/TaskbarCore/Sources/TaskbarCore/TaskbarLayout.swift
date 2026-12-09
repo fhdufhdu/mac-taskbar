@@ -58,6 +58,9 @@ public enum TaskbarLayout {
 
     private static let dividerWidth: CGFloat = 1
 
+    /// 버튼 사이 간격입니다.
+    public static let buttonGap = DesignTokens.space2
+
     private struct Geometry {
         let trashMinX: CGFloat
         let dividerX: CGFloat
@@ -128,7 +131,7 @@ public enum TaskbarLayout {
         var frames: [CGRect] = []
         for width in widths {
             frames.append(CGRect(x: x, y: y, width: width, height: metrics.buttonHeight))
-            x += width + DesignTokens.space2
+            x += width + buttonGap
         }
 
         return LayoutResult(
@@ -149,7 +152,7 @@ public enum TaskbarLayout {
     }
 
     private static func gapWidth(count: Int) -> CGFloat {
-        count > 1 ? DesignTokens.space2 * CGFloat(count - 1) : 0
+        count > 1 ? buttonGap * CGFloat(count - 1) : 0
     }
 
     private static func totalWidth(_ widths: [CGFloat]) -> CGFloat {

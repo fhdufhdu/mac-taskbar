@@ -3,6 +3,11 @@ import Testing
 @testable import TaskbarCore
 
 struct TaskbarItemsTests {
+    @Test func pinnableOnlyWithBundleID() {
+        #expect(TaskbarItem.isPinnable(id: "com.apple.Safari"))
+        #expect(!TaskbarItem.isPinnable(id: "pid:123"))
+    }
+
     private func app(_ id: String?, pid: Int32 = 1, name: String? = nil, order: Int = 0, active: Bool = false, windows: [WindowSummary] = []) -> AppSnapshot {
         AppSnapshot(bundleID: id, pid: pid, name: name ?? id ?? "app", launchOrder: order, isActive: active, isHidden: false, windows: windows)
     }

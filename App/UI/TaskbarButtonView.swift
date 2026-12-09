@@ -63,9 +63,9 @@ struct TaskbarButtonView: View {
                 }
                 .onEnded { value in
                     isPressed = false
-                    if isDragging {
+                    if isDragging || hypot(value.translation.width, value.translation.height) >= TaskbarMetrics.dragStartDistance {
                         onDragEnd()
-                    } else if hypot(value.translation.width, value.translation.height) < TaskbarMetrics.dragStartDistance {
+                    } else {
                         click(flyoutWasOpen: flyoutWasOpen)
                     }
                 })

@@ -196,7 +196,7 @@ final class TaskbarStore {
 
     /// 끌어 놓은 버튼을 고정 목록의 `index` 자리에 놓습니다. 번들 ID가 없는 앱(`pid:`)은 고정하지 않습니다.
     func dropOnPins(_ id: String, atInsertionIndex index: Int) {
-        guard pins.contains(id) || !id.hasPrefix("pid:") else { return }
+        guard pins.contains(id) || TaskbarItem.isPinnable(id: id) else { return }
         var updated = pins
         updated.place(id, atInsertionIndex: index)
         if updated != pins { pins = updated }

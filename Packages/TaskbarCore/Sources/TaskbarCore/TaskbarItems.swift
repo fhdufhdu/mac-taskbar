@@ -57,6 +57,11 @@ public struct TaskbarItem: Sendable, Equatable, Identifiable {
         self.windows = windows
         self.badge = badge
     }
+
+    /// 번들 ID가 있는 버튼만 고정할 수 있습니다. 번들 ID가 없는 앱의 버튼 ID는 `pid:`로 시작합니다.
+    public static func isPinnable(id: String) -> Bool {
+        !id.hasPrefix("pid:")
+    }
 }
 
 public enum TaskbarItems {

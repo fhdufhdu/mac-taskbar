@@ -81,7 +81,7 @@ enum ContextMenuEntries {
         if let url = store.appURL(for: item.id) {
             entries.append(.item(MenuItem(title: "Finder에서 보기", action: { AppActions.reveal(url) })))
         }
-        if !item.id.hasPrefix("pid:") {
+        if TaskbarItem.isPinnable(id: item.id) {
             entries.append(.item(item.isPinned ? unpinItem(item, store: store) : MenuItem(
                 title: "작업표시줄에 고정", leadingSymbol: "pin", action: { store.pins.pin(item.id) })))
         }
