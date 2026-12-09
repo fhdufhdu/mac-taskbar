@@ -195,31 +195,15 @@ final class WindowsMonitor {
         windowsByPid[pid] ?? []
     }
 
-    /// 최소화를 풀고 앱을 앞으로 가져온다. 손쉬운 사용 호출은 메인 액터 밖에서 한다.
+    /// 최소화를 풀고 앱을 앞으로 가져온다.
     func restore(_ window: MinimizedWindow) {
-        guard let element = windowsByPid[window.pid]?.first(where: { $0.id == window.id })?.element else { return }
-        let pid = window.pid
-        Task.detached {
-            try? element.setAttribute(kAXMinimizedAttribute, kCFBooleanFalse)
-            try? element.perform(kAXRaiseAction)
-            await Self.activate(pid: pid)
-        }
+        guard let info = windowsByPid[window.pid]?.first(where: { $0.id == window.id }) else { return }
+        AppActions.restore(info)
     }
 
-    /// 창을 앞으로 가져온다. 최소화한 창이면 먼저 복원한다. 손쉬운 사용 호출은 메인 액터 밖에서 한다.
+    /// 창을 앞으로 가져온다. 최소화한 창이면 먼저 복원한다.
     func focus(_ window: WindowInfo) {
-        Task.detached {
-            if window.isMinimized { try? window.element.setAttribute(kAXMinimizedAttribute, kCFBooleanFalse) }
-            try? window.element.setAttribute(kAXMainAttribute, kCFBooleanTrue)
-            try? window.element.perform(kAXRaiseAction)
-            await Self.activate(pid: window.pid)
-        }
-    }
-
-    private static func activate(pid: Int32) {
-        guard let app = NSRunningApplication(processIdentifier: pid) else { return }
-        if app.isHidden { app.unhide() }
-        app.activate()
+        window.isMinimized ? AppActions.restore(window) : AppActions.raise(window)
     }
 
     private nonisolated static func readWindows(in apps: [RunningApp], primaryScreenHeight: Double) -> [WindowInfo] {

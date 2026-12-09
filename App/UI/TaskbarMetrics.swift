@@ -3,6 +3,9 @@ import TaskbarCore
 
 /// 작업표시줄 안에서 DesignTokens에 없는 치수입니다. 값은 design/project/README.md와 tokens.json의 `type` 글자 스타일에서 옵니다.
 enum TaskbarMetrics {
+    /// 버튼을 누른 채 이 거리 이상 움직이면 클릭이 아니라 끌기로 봅니다(DragReorder).
+    static let dragStartDistance: CGFloat = 4
+
     /// 구분선. 작은 단추 모드에서도 같은 크기입니다.
     static let dividerWidth: CGFloat = 1
     static let dividerHeight: CGFloat = 24

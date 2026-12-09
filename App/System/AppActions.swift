@@ -33,10 +33,7 @@ enum AppActions {
 
     /// 창을 앞으로 가져오고 그 앱을 활성화합니다.
     static func raise(_ window: WindowInfo) {
-        Task.detached {
-            try? window.element.perform(kAXRaiseAction)
-            await activate(pid: window.pid)
-        }
+        focus(window, unminimize: false)
     }
 
     static func minimize(_ window: WindowInfo) {
@@ -47,8 +44,13 @@ enum AppActions {
 
     /// 최소화를 풀고 창을 앞으로 가져옵니다.
     static func restore(_ window: WindowInfo) {
+        focus(window, unminimize: true)
+    }
+
+    private static func focus(_ window: WindowInfo, unminimize: Bool) {
         Task.detached {
-            try? window.element.setAttribute(kAXMinimizedAttribute, kCFBooleanFalse)
+            if unminimize { try? window.element.setAttribute(kAXMinimizedAttribute, kCFBooleanFalse) }
+            try? window.element.setAttribute(kAXMainAttribute, kCFBooleanTrue)
             try? window.element.perform(kAXRaiseAction)
             await activate(pid: window.pid)
         }
@@ -69,7 +71,9 @@ enum AppActions {
     }
 
     private static func activate(pid: Int32) {
-        NSRunningApplication(processIdentifier: pid)?.activate()
+        guard let app = NSRunningApplication(processIdentifier: pid) else { return }
+        if app.isHidden { app.unhide() }
+        app.activate()
     }
 
     private static func open(at url: URL) {

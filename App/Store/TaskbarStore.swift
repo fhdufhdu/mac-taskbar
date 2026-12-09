@@ -75,23 +75,17 @@ final class TaskbarStore {
     /// 버튼을 왼쪽 클릭했을 때의 동작을 지금 상태로 정해 실행합니다.
     func click(_ item: TaskbarItem) {
         let pids = pids(for: item)
-        let windows = pids.flatMap { windowsMonitor.windows(pid: $0) }
-        let shown = Set(item.windows.map(\.id))
-        let current = TaskbarItem(
-            id: item.id, name: item.name, label: item.label, isPinned: item.isPinned,
-            isRunning: !pids.isEmpty,
-            isFrontmost: pids.contains { NSRunningApplication(processIdentifier: $0)?.isActive == true },
-            windows: windows.filter { shown.contains($0.id) }.map {
-                WindowSummary(id: $0.id, title: $0.title, isMinimized: $0.isMinimized, isFocused: $0.isFocused, frame: $0.frame)
-            },
-            badge: item.badge)
+        let allWindows = pids.flatMap { windowsMonitor.windows(pid: $0) }
+        let current = currentItem(for: item, pids: pids, allWindows: allWindows)
         let isHidden = !pids.isEmpty && pids.allSatisfy { NSRunningApplication(processIdentifier: $0)?.isHidden == true }
-        func window(_ id: String) -> WindowInfo? { windows.first { $0.id == id } }
+        func window(_ id: String) -> WindowInfo? { allWindows.first { $0.id == id } }
 
         switch ClickAction.decide(for: current, isHidden: isHidden) {
         case .launch: AppActions.launch(bundleID: item.id)
         case .unhide: AppActions.unhide(pids: pids)
-        case .activateApp: pids.first.map { AppActions.showMainWindow(pid: $0, hasWindows: false) }
+        case .activateApp:
+            let target = allWindows.first?.pid ?? pids.first
+            target.map { AppActions.showMainWindow(pid: $0, hasWindows: !allWindows.isEmpty) }
         case .raise(let id): window(id).map(AppActions.raise)
         case .minimize(let id): window(id).map(AppActions.minimize)
         case .restore(let id): window(id).map(AppActions.restore)
@@ -100,6 +94,24 @@ final class TaskbarStore {
             (current.windows.first(where: \.isFocused) ?? current.windows.first)
                 .flatMap { window($0.id) }.map(AppActions.raise)
         }
+    }
+
+    /// 버튼에 보이는 창의 최소화·포커스 상태를 손쉬운 사용으로 지금 읽어 클릭 결정용 항목을 만듭니다.
+    private func currentItem(for item: TaskbarItem, pids: [Int32], allWindows: [WindowInfo]) -> TaskbarItem {
+        let shown = Set(item.windows.map(\.id))
+        let focusedIDs = Set(pids.compactMap { AXElement(application: $0).element(kAXFocusedWindowAttribute)?.identity })
+        let windows = allWindows.filter { shown.contains($0.id) }.map { window in
+            WindowSummary(
+                id: window.id, title: window.title,
+                isMinimized: window.element.attribute(kAXMinimizedAttribute) == true,
+                isFocused: focusedIDs.contains(window.element.identity),
+                frame: window.frame)
+        }
+        return TaskbarItem(
+            id: item.id, name: item.name, label: item.label, isPinned: item.isPinned,
+            isRunning: !pids.isEmpty,
+            isFrontmost: pids.contains { NSRunningApplication(processIdentifier: $0)?.isActive == true },
+            windows: windows, badge: item.badge)
     }
 
     /// 버튼에 속한 실행 중인 프로세스입니다.

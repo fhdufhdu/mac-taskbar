@@ -32,8 +32,9 @@ struct TaskbarButtonView: View {
                 .onChanged { _ in isPressed = true }
                 .onEnded { value in
                     isPressed = false
-                    let inside = CGRect(origin: .zero, size: frame.size).contains(value.location)
-                    if inside { store.click(item) }
+                    if hypot(value.translation.width, value.translation.height) < TaskbarMetrics.dragStartDistance {
+                        store.click(item)
+                    }
                 })
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
