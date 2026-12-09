@@ -22,7 +22,8 @@ enum ContextMenuEntries {
         [
             .item(MenuItem(title: "열기", action: { AppActions.launch(bundleID: item.id) })),
             .separator,
-        ] + moveItems(item, store: store).map(MenuEntry.item) + [.item(unpinItem(item, store: store))]
+            .item(unpinItem(item, store: store)),
+        ]
     }
 
     private static func runningEntries(_ item: TaskbarItem, store: TaskbarStore) -> [MenuEntry] {
@@ -40,6 +41,11 @@ enum ContextMenuEntries {
         }
         if !item.windows.isEmpty { entries.append(.separator) }
 
+        if let pid = infos.first?.pid ?? pids.first, let newWindow = NewWindowMenu.find(pid: pid) {
+            entries.append(.item(MenuItem(
+                title: "새 창", leadingSymbol: "plus.rectangle.on.rectangle",
+                action: { AppActions.press(newWindow, pid: pid) })))
+        }
         entries.append(.item(MenuItem(title: "기본 창 표시", action: {
             showMainWindow(pid: infos.first?.pid ?? pids.first, windows: infos)
         })))
@@ -74,31 +80,17 @@ enum ContextMenuEntries {
         for pid in pids { AppActions.quit(pid: pid, force: force) }
     }
 
-    /// 옵션 아래에는 Finder에서 보기, 고정한 앱의 순서 이동, 고정·고정 해제가 놓입니다. 번들 ID가 없는 앱은 고정할 수 없습니다.
+    /// 옵션 아래에는 Finder에서 보기와 고정·고정 해제가 놓입니다. 번들 ID가 없는 앱은 고정할 수 없습니다.
     private static func optionsSubmenu(_ item: TaskbarItem, store: TaskbarStore) -> [MenuEntry] {
         var entries: [MenuEntry] = []
         if let url = store.appURL(for: item.id) {
             entries.append(.item(MenuItem(title: "Finder에서 보기", action: { AppActions.reveal(url) })))
         }
-        entries.append(contentsOf: moveItems(item, store: store).map(MenuEntry.item))
         if TaskbarItem.isPinnable(id: item.id) {
             entries.append(.item(item.isPinned ? unpinItem(item, store: store) : MenuItem(
                 title: "작업표시줄에 고정", leadingSymbol: "pin", action: { store.pins.pin(item.id) })))
         }
         return entries
-    }
-
-    /// 고정한 앱을 한 칸씩 옮기는 항목입니다. 끌어서 옮기는 동작의 키보드·보조 기술 대안이며, 끝에서는 흐리게 보입니다.
-    private static func moveItems(_ item: TaskbarItem, store: TaskbarStore) -> [MenuItem] {
-        guard item.isPinned else { return [] }
-        return [
-            MenuItem(
-                title: "왼쪽으로 이동", isEnabled: store.canMovePinned(item.id, by: -1), leadingSymbol: "arrow.left",
-                action: { store.movePinned(item.id, by: -1) }),
-            MenuItem(
-                title: "오른쪽으로 이동", isEnabled: store.canMovePinned(item.id, by: 1), leadingSymbol: "arrow.right",
-                action: { store.movePinned(item.id, by: 1) }),
-        ]
     }
 
     private static func unpinItem(_ item: TaskbarItem, store: TaskbarStore) -> MenuItem {

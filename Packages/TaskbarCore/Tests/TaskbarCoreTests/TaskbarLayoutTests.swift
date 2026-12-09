@@ -283,3 +283,13 @@ private func input(
     let result = TaskbarLayout.layout(input(labels: [nil, nil]))
     #expect(result.appAreaEnd == result.dividerX! - 4)
 }
+
+@Test func buttonsBeyondAppAreaAreClipped() {
+    let result = TaskbarLayout.layout(
+        input(labels: Array(repeating: 60, count: 40), settings: TaskbarSettings(alignment: .leading), pinned: 5))
+    #expect(!result.isButtonClipped(at: 0))
+    #expect(result.isButtonClipped(at: 39))
+    #expect(!result.isButtonClipped(at: 99))
+    let fits = TaskbarLayout.layout(input(labels: [nil, nil]))
+    #expect(fits.buttonFrames.indices.allSatisfy { !fits.isButtonClipped(at: $0) })
+}

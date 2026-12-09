@@ -44,7 +44,10 @@ private struct ThumbnailCard: View {
             CloseButton(title: window.title, isVisible: showsClose) { model.close(window) }
                 .padding(DesignTokens.space4)
         }
-        .onHover { isHovering = $0 }
+        .onHover {
+            isHovering = $0
+            model.hoverChanged($0, window: window)
+        }
     }
 
     private var card: some View {

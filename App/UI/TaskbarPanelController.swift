@@ -35,7 +35,6 @@ final class TaskbarPanelController {
     private var reservations: [CGDirectDisplayID: CGFloat] = [:]
     private var screenObserver: (any NSObjectProtocol)?
     private var resignObserver: (any NSObjectProtocol)?
-    private var hotKeyMonitors: [Any] = []
     /// 키보드로 쓰는 중인 화면입니다. 쓰지 않으면 nil입니다.
     private var keyboardScreen: CGDirectDisplayID?
     /// 키보드로 들어오기 전에 맨 앞이던 앱입니다. 나갈 때 포커스를 돌려줍니다.
@@ -60,31 +59,26 @@ final class TaskbarPanelController {
         }
         syncPanels()
         track()
-        installKeyboardEntry()
+        installKeyboardObservers()
     }
 
     // MARK: 키보드로 쓰기
 
-    private static let keyT: UInt16 = 17
-    private static let keyF10: UInt16 = 109
-    private static let keyContextMenu: UInt16 = 110
+    private enum KeyCode {
+        static let returnKey: UInt16 = 36
+        static let keypadEnter: UInt16 = 76
+        static let space: UInt16 = 49
+        static let tab: UInt16 = 48
+        static let escape: UInt16 = 53
+        static let leftArrow: UInt16 = 123
+        static let rightArrow: UInt16 = 124
+        static let upArrow: UInt16 = 126
+        static let f10: UInt16 = 109
+        static let contextMenu: UInt16 = 110
+    }
 
-    /// ⌃⌥T로 작업표시줄에 키보드 포커스를 줍니다. 다른 앱이 앞일 때는 전역 모니터(손쉬운 사용 권한 필요), 이 앱이 키 창일 때는 지역 모니터가 받습니다.
-    private func installKeyboardEntry() {
-        let isEntry: (NSEvent) -> Bool = { event in
-            let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting([.capsLock, .numericPad, .function])
-            return event.keyCode == Self.keyT && flags == [.control, .option]
-        }
-        if let global = NSEvent.addGlobalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
-            guard isEntry(event) else { return }
-            MainActor.assumeIsolated { self?.enterKeyboardMode() }
-        }) { hotKeyMonitors.append(global) }
-        if let local = NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
-            guard isEntry(event) else { return event }
-            MainActor.assumeIsolated { self?.enterKeyboardMode() }
-            return nil
-        }) { hotKeyMonitors.append(local) }
-
+    /// 키보드 조작 중 플라이아웃이 닫히거나 키 창이 바뀌는 것을 지켜봅니다.
+    private func installKeyboardObservers() {
         FlyoutController.shared.onClose = { [weak self] in self?.reclaimKey() }
         resignObserver = NotificationCenter.default.addObserver(
             forName: NSWindow.didResignKeyNotification, object: nil, queue: .main
@@ -115,18 +109,22 @@ final class TaskbarPanelController {
         model.enterKeyboard(store: store)
     }
 
-    /// 키보드 조작을 끝냅니다. `restoreApp`이면 들어오기 전에 맨 앞이던 앱으로 포커스를 돌려줍니다.
+    /// 키보드 조작을 끝냅니다. `restoreApp`이면 들어오기 전에 맨 앞이던 앱으로 포커스를 돌려주고, 그 앱이 없으면 이 앱을 비활성화합니다.
+    /// 끝난 뒤에도 패널이 키 창이면 키를 내려놓습니다.
     func leaveKeyboardMode(restoreApp: Bool) {
         guard let id = keyboardScreen else { return }
         keyboardScreen = nil
         models[id]?.leaveKeyboard()
-        if let panel = panels[id] as? TaskbarPanel {
-            panel.acceptsKey = false
-            panel.keyHandler = nil
-            panel.resignKey()
+        let panel = panels[id] as? TaskbarPanel
+        panel?.acceptsKey = false
+        panel?.keyHandler = nil
+        if restoreApp, let previousApp {
+            previousApp.activate()
+        } else if NSApp.isActive {
+            NSApp.deactivate()
         }
-        if restoreApp { previousApp?.activate() }
         previousApp = nil
+        if let panel, panel.isKeyWindow { panel.resignKey() }
     }
 
     /// 키 입력을 처리하면 true입니다. 명령 키 조합만 지나가게 두고 나머지는 모두 삼킵니다.
@@ -135,19 +133,20 @@ final class TaskbarPanelController {
         if flags.contains(.command) { return false }
         let option = flags.contains(.option)
         switch event.keyCode {
-        case 123: option ? model.moveFocusedPin(by: -1, store: store) : model.moveFocus(by: -1, store: store)
-        case 124: option ? model.moveFocusedPin(by: 1, store: store) : model.moveFocus(by: 1, store: store)
-        case 126: model.openPreviewForFocused(store: store)
-        case 36, 76, 49: model.activateFocused(store: store)
-        case Self.keyContextMenu: model.openContextMenuForFocused(store: store)
-        case Self.keyF10 where flags.contains(.shift): model.openContextMenuForFocused(store: store)
-        case 53:
+        case KeyCode.leftArrow: option ? model.moveFocusedPin(by: -1, store: store) : model.moveFocus(by: -1, store: store)
+        case KeyCode.rightArrow: option ? model.moveFocusedPin(by: 1, store: store) : model.moveFocus(by: 1, store: store)
+        case KeyCode.upArrow: model.openPreviewForFocused(store: store)
+        case KeyCode.returnKey, KeyCode.keypadEnter, KeyCode.space:
+            if !event.isARepeat { model.activateFocused(store: store) }
+        case KeyCode.contextMenu: model.openContextMenuForFocused(store: store)
+        case KeyCode.f10 where flags.contains(.shift): model.openContextMenuForFocused(store: store)
+        case KeyCode.escape:
             if FlyoutController.shared.hasOpenFlyoutBesidesTooltip {
                 FlyoutController.shared.close()
             } else {
                 leaveKeyboardMode(restoreApp: true)
             }
-        case 48: leaveKeyboardMode(restoreApp: true)
+        case KeyCode.tab: leaveKeyboardMode(restoreApp: true)
         default: break
         }
         return true

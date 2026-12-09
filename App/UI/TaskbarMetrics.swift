@@ -10,7 +10,6 @@ enum TaskbarMetrics {
     static let dragLift: CGFloat = 4
 
     /// 구분선. 작은 단추 모드에서도 같은 크기입니다.
-    static let dividerWidth: CGFloat = 1
     static let dividerHeight: CGFloat = 24
 
     /// `caption` 글자 스타일(12pt)입니다.

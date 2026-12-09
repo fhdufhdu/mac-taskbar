@@ -48,6 +48,11 @@ public struct LayoutResult: Sendable, Equatable {
     /// 고정·비고정 구분선 x다. 고정과 비고정 버튼이 모두 있을 때만 값이 있다.
     public var pinDividerX: CGFloat?
     public var barHeight: CGFloat
+
+    /// `index`번째 버튼이 앱 영역 밖으로 넘쳐 전부 잘렸으면 true입니다. 범위 밖 인덱스는 false입니다.
+    public func isButtonClipped(at index: Int) -> Bool {
+        buttonFrames.indices.contains(index) && buttonFrames[index].minX >= appAreaEnd
+    }
 }
 
 public enum TaskbarLayout {

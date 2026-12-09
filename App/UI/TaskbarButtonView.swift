@@ -12,10 +12,10 @@ struct TaskbarButtonView: View {
     let isFocused: Bool
     let labelMode: LabelMode
     let sizeClass: SizeClass
+    /// 앱 영역 밖으로 넘쳐 잘렸으면 true입니다. 잘린 버튼은 보조 기술에서 숨깁니다.
+    let isClipped: Bool
     /// 포인터가 버튼 위로 들어오면 true, 나가면 false로 부릅니다.
     let onHoverChange: (Bool) -> Void
-    /// 창이 둘 이상인 앱을 클릭했을 때 창 플라이아웃을 엽니다.
-    let onShowWindows: () -> Void
     /// 보조 기술의 기본 동작입니다. 클릭과 같습니다.
     let onActivate: () -> Void
     /// 우클릭이나 Control+클릭으로 우클릭 메뉴를 엽니다.
@@ -27,8 +27,6 @@ struct TaskbarButtonView: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var isHovering = false
     @State private var isPressed = false
-    /// 누르는 순간에 이 버튼의 플라이아웃이 열려 있었는지 기억합니다. 누르면 플라이아웃이 닫히므로 클릭이 여닫기를 정합니다.
-    @State private var flyoutWasOpen = false
     @AccessibilityFocusState private var hasAccessibilityFocus: Bool
 
     private var isCompact: Bool { sizeClass == .compact }
@@ -58,10 +56,7 @@ struct TaskbarButtonView: View {
         .gesture(
             DragGesture(minimumDistance: 0, coordinateSpace: .named(TaskbarView.barSpace))
                 .onChanged { value in
-                    if !isPressed {
-                        flyoutWasOpen = FlyoutController.shared.isOpen(owner: item.id)
-                        FlyoutController.shared.close()
-                    }
+                    if !isPressed { FlyoutController.shared.close() }
                     isPressed = true
                     if isDragging || hypot(value.translation.width, value.translation.height) >= TaskbarMetrics.dragStartDistance {
                         onDragChange(value.translation.width, value.location.x)
@@ -72,9 +67,10 @@ struct TaskbarButtonView: View {
                     if isDragging || hypot(value.translation.width, value.translation.height) >= TaskbarMetrics.dragStartDistance {
                         onDragEnd()
                     } else {
-                        click(flyoutWasOpen: flyoutWasOpen)
+                        store.click(item)
                     }
                 })
+        .accessibilityHidden(isClipped)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(item.accessibilityLabel)
         .accessibilityAddTraits(.isButton)
@@ -90,10 +86,6 @@ struct TaskbarButtonView: View {
                 Button("오른쪽으로 이동") { store.movePinned(item.id, by: 1) }
             }
         }
-    }
-
-    private func click(flyoutWasOpen: Bool) {
-        store.click(item) { if !flyoutWasOpen { onShowWindows() } }
     }
 
     /// 포인터가 올라와 있거나 이 버튼의 우클릭 메뉴가 열려 있으면 호버 모양을 냅니다.

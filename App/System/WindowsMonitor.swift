@@ -1,7 +1,7 @@
 import AppKit
 import TaskbarCore
 
-/// 실행 중 앱의 창 하나입니다. 제목이 비어 있으면 앱 이름을 씁니다.
+/// 실행 중 앱의 창 하나입니다. 제목이 비어 있으면 앱 이름을 씁니다. 표준 창, 대화상자, 플로팅 창만 읽습니다.
 struct WindowInfo: Sendable, Identifiable {
     let id: String
     let pid: Int32
@@ -210,8 +210,10 @@ final class WindowsMonitor {
         apps.flatMap { app in
             let application = AXElement(application: app.pid)
             let focused = application.element(kAXFocusedWindowAttribute)
-            return application.elements(kAXWindowsAttribute).map { element in
+            return application.elements(kAXWindowsAttribute).compactMap { element -> WindowInfo? in
                 let title: String = element.attribute(kAXTitleAttribute) ?? ""
+                let subrole: String? = element.attribute(kAXSubroleAttribute)
+                guard WindowFilter.isListed(bundleID: app.bundleIdentifier, subrole: subrole, title: title) else { return nil }
                 return WindowInfo(
                     id: "\(app.pid)-\(element.identity)", pid: app.pid, element: element,
                     title: title.isEmpty ? app.name : title,

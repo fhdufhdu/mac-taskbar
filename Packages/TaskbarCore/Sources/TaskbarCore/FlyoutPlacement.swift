@@ -14,3 +14,16 @@ public enum FlyoutPlacement {
         return CGRect(x: x, y: barTop + gap, width: size.width, height: size.height)
     }
 }
+
+extension FlyoutPlacement {
+    /// 하위 메뉴 프레임을 돌려줍니다. 위 끝이 `rowTop`이고 부모 오른쪽에 붙으며, 화면 오른쪽 `margin`을 넘으면 부모 왼쪽에 붙습니다.
+    /// 아래 끝은 작업표시줄 위(`barTop + margin`)보다 내려가지 않습니다.
+    public static func submenuFrame(
+        size: CGSize, parent: CGRect, rowTop: CGFloat, barTop: CGFloat, screenFrame: CGRect, margin: CGFloat = defaultMargin
+    ) -> CGRect {
+        let fitsRight = parent.maxX + size.width <= screenFrame.maxX - margin
+        let x = fitsRight ? parent.maxX : max(screenFrame.minX + margin, parent.minX - size.width)
+        let y = max(barTop + margin, rowTop - size.height)
+        return CGRect(x: x, y: y, width: size.width, height: size.height)
+    }
+}

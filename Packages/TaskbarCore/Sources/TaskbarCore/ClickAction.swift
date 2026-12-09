@@ -2,26 +2,23 @@
 public enum ClickAction: Equatable, Sendable {
     case launch
     case unhide
+    /// 창이 없는 실행 중 앱을 활성화하고 reopen을 보냅니다.
+    case reopen
     case raise(windowID: String)
     case minimize(windowID: String)
     case restore(windowID: String)
-    case showWindows
-    case activateApp
 
     /// 버튼 상태에서 클릭 동작을 정합니다. `isHidden`은 앱이 ⌘H로 숨겨진 상태인지입니다.
+    /// 창이 여러 개여도 맨 위 창 하나에 같은 규칙을 적용합니다. 맨 위 창은 포커스된 창, 없으면 최소화되지 않은 첫 창, 그것도 없으면 첫 창입니다.
     public static func decide(for item: TaskbarItem, isHidden: Bool) -> ClickAction {
         guard item.isRunning else { return .launch }
         if isHidden { return .unhide }
-        switch item.windows.count {
-        case 0:
-            return .activateApp
-        case 1:
-            let window = item.windows[0]
-            if window.isMinimized { return .restore(windowID: window.id) }
-            if item.isFrontmost && window.isFocused { return .minimize(windowID: window.id) }
-            return .raise(windowID: window.id)
-        default:
-            return .showWindows
+        let windows = item.windows
+        guard let top = windows.first(where: \.isFocused) ?? windows.first(where: { !$0.isMinimized }) ?? windows.first else {
+            return .reopen
         }
+        if top.isMinimized { return .restore(windowID: top.id) }
+        if item.isFrontmost && top.isFocused { return .minimize(windowID: top.id) }
+        return .raise(windowID: top.id)
     }
 }

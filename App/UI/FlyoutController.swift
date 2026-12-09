@@ -13,6 +13,7 @@ protocol FlyoutDismissible: AnyObject {
 }
 
 /// 작업표시줄 위에 뜨는 플라이아웃(이름표, 미리보기, 우클릭 메뉴)을 한 번에 하나만 엽니다.
+/// 우클릭 메뉴의 하위 메뉴만 부모 메뉴 옆에 자식 패널로 함께 열립니다.
 /// 좌표는 모두 AppKit 화면 좌표입니다. `barTop`은 그 화면 작업표시줄 패널의 윗면 y입니다.
 @MainActor @Observable
 final class FlyoutController {
@@ -27,9 +28,15 @@ final class FlyoutController {
         let anchor: CGRect
         let barTop: CGFloat
         let screen: NSScreen
+        /// 카드(그림자 여백을 뺀 본체)가 놓이는 화면 프레임입니다.
+        var cardFrame: CGRect
+        /// 하위 메뉴 패널이 닫힐 때 부르는 함수입니다. 인자는 닫힐 때 그 패널이 키 창이었는지입니다.
+        var onClosed: ((Bool) -> Void)?
     }
 
     private var presented: Presented?
+    /// 우클릭 메뉴의 하위 메뉴 패널입니다. 부모 메뉴가 열려 있는 동안에만 있으며 한 번에 하나입니다.
+    private var child: Presented?
     private var openTask: Task<Void, Never>?
     private var closeTask: Task<Void, Never>?
     private var hover = HoverSequence()
@@ -77,7 +84,7 @@ final class FlyoutController {
         }
         presented = Presented(
             panel: panel, chrome: chrome, content: content, owner: owner, kind: kind,
-            anchor: anchor, barTop: barTop, screen: screen)
+            anchor: anchor, barTop: barTop, screen: screen, cardFrame: contentFrame)
         installKeyMonitors()
 
         let rise = Theme.reduceMotion ? 0 : DesignTokens.space8
@@ -108,16 +115,23 @@ final class FlyoutController {
         current.chrome.refit()
         let cardFrame = FlyoutPlacement.frame(
             size: current.chrome.cardSize, anchor: current.anchor, barTop: current.barTop, screenFrame: current.screen.frame)
+        presented?.cardFrame = cardFrame
         current.panel.setFrame(current.chrome.panelFrame(forCardFrame: cardFrame), display: true)
     }
 
     func close() {
         cancelTimers()
         guard let current = presented else { return }
+        HoverKeyTap.shared.clear(kind: .previewWindow)
+        dismissChild(returningKey: false, animated: true)
         presented = nil
         removeKeyMonitors()
         (current.content as? FlyoutDismissible)?.flyoutDidDismiss()
-        let panel = current.panel
+        fadeOut(current.panel)
+        onClose?()
+    }
+
+    private func fadeOut(_ panel: TransientPanel) {
         panel.ignoresMouseEvents = true
         NSAnimationContext.runAnimationGroup { context in
             context.duration = DesignTokens.Motion.fast
@@ -126,7 +140,59 @@ final class FlyoutController {
         } completionHandler: {
             MainActor.assumeIsolated { panel.orderOut(nil) }
         }
-        onClose?()
+    }
+
+    // MARK: 하위 메뉴
+
+    /// 우클릭 메뉴(owner)의 하위 메뉴 패널을 부모 카드 오른쪽에 엽니다. 화면 오른쪽 끝을 넘으면 부모 왼쪽에 엽니다.
+    /// 패널의 위 끝은 부모 카드 위 끝에서 `offsetFromCardTop`만큼 아래입니다. `takesKey`가 true면 패널이 키 창이 됩니다.
+    func showSubmenu(
+        content: NSView, owner: String, offsetFromCardTop: CGFloat, takesKey: Bool,
+        onClosed: @escaping (Bool) -> Void
+    ) {
+        guard let parent = presented, parent.kind == .menu, parent.owner == owner else { return }
+        dismissChild(returningKey: false, animated: false)
+
+        let chrome = FlyoutChrome(content: content, kind: .menu)
+        let cardFrame = FlyoutPlacement.submenuFrame(
+            size: chrome.cardSize, parent: parent.cardFrame, rowTop: parent.cardFrame.maxY - offsetFromCardTop,
+            barTop: parent.barTop, screenFrame: parent.screen.frame)
+        let frame = chrome.panelFrame(forCardFrame: cardFrame)
+        let panel = TransientPanel(contentView: chrome, canBecomeKey: true)
+        panel.onCancel = { [weak self] in self?.closeSubmenu() }
+        child = Presented(
+            panel: panel, chrome: chrome, content: content, owner: owner, kind: .menu,
+            anchor: parent.anchor, barTop: parent.barTop, screen: parent.screen, cardFrame: cardFrame,
+            onClosed: onClosed)
+
+        panel.setFrame(frame, display: false)
+        panel.alphaValue = 0
+        if takesKey { panel.makeKeyAndOrderFront(nil) } else { panel.orderFrontRegardless() }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = DesignTokens.Motion.fast
+            panel.animator().alphaValue = 1
+        }
+    }
+
+    /// 하위 메뉴 패널이 열려 있으면 그 패널에 키보드 포커스를 줍니다.
+    func focusSubmenu() {
+        child?.panel.makeKeyAndOrderFront(nil)
+    }
+
+    /// 하위 메뉴 패널만 닫습니다. 그 패널이 키 창이었으면 부모 메뉴가 키 창을 돌려받습니다.
+    func closeSubmenu() {
+        dismissChild(returningKey: true, animated: true)
+    }
+
+    private func dismissChild(returningKey: Bool, animated: Bool) {
+        guard let current = child else { return }
+        child = nil
+        let wasKey = current.panel.isKeyWindow
+        (current.content as? FlyoutDismissible)?.flyoutDidDismiss()
+        if animated { fadeOut(current.panel) } else { current.panel.orderOut(nil) }
+        let givesKeyBack = returningKey && wasKey
+        if givesKeyBack { presented?.panel.makeKeyAndOrderFront(nil) }
+        current.onClosed?(givesKeyBack)
     }
 
     // MARK: 호버 규칙
@@ -189,6 +255,8 @@ final class FlyoutController {
 
     private func dismissImmediately() {
         guard let current = presented else { return }
+        HoverKeyTap.shared.clear(kind: .previewWindow)
+        dismissChild(returningKey: false, animated: false)
         presented = nil
         removeKeyMonitors()
         (current.content as? FlyoutDismissible)?.flyoutDidDismiss()
@@ -209,6 +277,10 @@ final class FlyoutController {
             guard event.keyCode == Self.escapeKeyCode, !(NSApp.keyWindow is TaskbarPanel) else { return event }
             let consumed = MainActor.assumeIsolated { () -> Bool in
                 guard let self, let current = self.presented else { return false }
+                if let child = self.child, NSApp.keyWindow === child.panel {
+                    self.closeSubmenu()
+                    return true
+                }
                 let consumed = NSApp.keyWindow === current.panel
                 self.close()
                 return consumed
@@ -225,7 +297,8 @@ final class FlyoutController {
     private func installClickMonitors() {
         localClickMonitor = NSEvent.addLocalMonitorForEvents(matching: Self.clickEvents) { [weak self] event in
             MainActor.assumeIsolated {
-                if let self, let current = self.presented, event.window !== current.panel { self.close() }
+                if let self, let current = self.presented, event.window !== current.panel,
+                   event.window !== self.child?.panel { self.close() }
             }
             return event
         }
@@ -336,7 +409,7 @@ private final class FlyoutChrome: NSView {
     func panelFrame(forCardFrame cardFrame: CGRect) -> CGRect {
         CGRect(
             x: cardFrame.minX - sideInset, y: cardFrame.minY - bottomInset,
-            width: frame.width, height: frame.height)
+            width: cardSize.width + 2 * sideInset, height: cardSize.height + shadowSpec.blur + bottomInset)
     }
 
     override func mouseEntered(with event: NSEvent) { onHover?(true) }

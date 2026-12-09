@@ -37,3 +37,27 @@ import Testing
         #expect(right.maxX == 2872)
     }
 }
+
+struct SubmenuPlacementTests {
+    private let screen = CGRect(x: 0, y: 0, width: 1000, height: 800)
+    private let size = CGSize(width: 200, height: 100)
+
+    @Test func opensToTheRightAlignedToRowTop() {
+        let parent = CGRect(x: 100, y: 60, width: 220, height: 300)
+        let frame = FlyoutPlacement.submenuFrame(size: size, parent: parent, rowTop: 250, barTop: 52, screenFrame: screen)
+        #expect(frame.minX == parent.maxX)
+        #expect(frame.maxY == 250)
+    }
+
+    @Test func opensToTheLeftWhenRightOverflows() {
+        let parent = CGRect(x: 760, y: 60, width: 220, height: 300)
+        let frame = FlyoutPlacement.submenuFrame(size: size, parent: parent, rowTop: 250, barTop: 52, screenFrame: screen)
+        #expect(frame.maxX == parent.minX)
+    }
+
+    @Test func staysAboveTheBar() {
+        let parent = CGRect(x: 100, y: 60, width: 220, height: 300)
+        let frame = FlyoutPlacement.submenuFrame(size: size, parent: parent, rowTop: 70, barTop: 52, screenFrame: screen)
+        #expect(frame.minY == 52 + FlyoutPlacement.defaultMargin)
+    }
+}

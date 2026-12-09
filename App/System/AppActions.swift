@@ -23,6 +23,19 @@ enum AppActions {
         }
     }
 
+    /// 창이 없는 실행 중 앱을 활성화하고 reopen을 보냅니다(독과 같음). Finder는 새 창을, 다른 앱은 기본 창을 엽니다.
+    static func reopen(pid: Int32) {
+        showMainWindow(pid: pid, hasWindows: false)
+    }
+
+    /// 앱을 활성화한 뒤 메뉴 항목에 `AXPress`를 보냅니다. 키 입력을 흉내 내지 않습니다.
+    static func press(_ menuItem: AXElement, pid: Int32) {
+        Task.detached {
+            await activate(pid: pid)
+            try? menuItem.perform(kAXPressAction)
+        }
+    }
+
     /// 앱을 앞으로 가져옵니다. 창이 없으면 앱이 기본 창을 열 수 있게 앱 파일을 다시 엽니다.
     static func showMainWindow(pid: Int32, hasWindows: Bool) {
         guard let app = NSRunningApplication(processIdentifier: pid) else { return }

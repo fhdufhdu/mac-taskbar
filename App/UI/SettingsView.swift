@@ -18,9 +18,11 @@ struct SettingsView: View {
 
     private static let loginFailureMessage = "로그인 시 실행 설정을 바꾸지 못했습니다."
 
-    /// 입력한 숫자를 0~2000으로 맞춰 저장하고, 칸에도 맞춘 값을 보여 줍니다.
+    /// 입력한 숫자를 0~2000으로 맞춰 저장하고, 칸에도 맞춘 값을 보여 줍니다. Int 범위를 넘는 숫자는 2000으로 봅니다.
     private func commitDelay() {
-        store.settings.previewDelayMs = Int(delayText) ?? store.settings.previewDelayMs
+        if !delayText.isEmpty {
+            store.settings.previewDelayMs = Int(delayText) ?? TaskbarSettings.previewDelayRange.upperBound
+        }
         delayText = String(store.settings.previewDelayMs)
     }
 
@@ -121,6 +123,9 @@ struct SettingsView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { notification in
             if isOwnWindow(notification) { refresh() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { notification in
+            if isOwnWindow(notification) { commitDelay() }
         }
     }
 

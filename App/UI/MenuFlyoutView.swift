@@ -19,7 +19,7 @@ struct MenuItem {
     /// 오른쪽에 `text-secondary`로 그리는 보조 글자입니다.
     var trailingText: String?
     var action: (@MainActor () -> Void)?
-    /// 값이 있으면 하위 메뉴를 펼치는 항목입니다.
+    /// 값이 있으면 하위 메뉴 패널을 여는 항목입니다.
     var submenu: [MenuEntry]?
     var optionAlternate: Alternate?
 
@@ -39,13 +39,12 @@ enum MenuEntry {
 
 /// 화면에 보이는 줄 하나입니다. `item`이 nil이면 구분선입니다.
 struct MenuRow: Identifiable {
-    /// 첫 단계 항목은 `"2"`, 하위 메뉴 항목은 `"2.1"`처럼 위치로 정합니다.
+    /// 항목 위치(`"0"`, `"1"`, ...)입니다.
     let id: String
     let item: MenuItem?
-    let depth: Int
 }
 
-/// 우클릭 메뉴의 상태와 키보드 조작입니다. 하위 메뉴는 부모 항목 아래에 들여써서 펼칩니다.
+/// 우클릭 메뉴 패널 하나의 상태와 키보드 조작입니다. 하위 메뉴는 부모 항목 오른쪽의 별도 패널(자식 `MenuModel`)로 엽니다.
 @MainActor @Observable
 final class MenuModel {
     private static let font = NSFont.systemFont(ofSize: TaskbarMetrics.bodyFontSize)
@@ -56,8 +55,10 @@ final class MenuModel {
 
     let entries: [MenuEntry]
     let label: String
-    /// 가장 긴 줄(Option 대체 제목, 보조 글자, 하위 메뉴 포함)에 맞춘 메뉴 너비입니다.
+    /// 가장 긴 줄(Option 대체 제목, 보조 글자, 하위 메뉴 화살표 포함)에 맞춘 메뉴 너비입니다.
     let width: CGFloat
+    /// 하위 메뉴 패널의 모델이면 true입니다. 하위 메뉴 안에서는 하위 메뉴를 열지 않습니다.
+    let isSubmenu: Bool
     private(set) var optionDown: Bool
     /// 키보드로 고른 줄의 `id`입니다. 키보드를 쓰기 전에는 nil입니다.
     var selection: String? {
@@ -65,17 +66,22 @@ final class MenuModel {
     }
     /// 키보드로 고른 줄이 있으면 true입니다. 포인터가 움직이면 false로 돌아가 호버 모양이 다시 보입니다.
     private(set) var keyboardWins = false
-    private(set) var expanded: String?
+    /// 하위 메뉴 패널이 열려 있는 줄의 `id`입니다.
+    private(set) var openSubmenuRow: String?
+    /// 값이 바뀔 때마다 뷰가 키보드 포커스를 다시 가져옵니다. 하위 메뉴에서 돌아올 때 올립니다.
+    private(set) var focusRequest = 0
 
     @ObservationIgnored private let owner: String
     @ObservationIgnored private var flagsMonitor: Any?
+    @ObservationIgnored private var lastPointerLocation = NSEvent.mouseLocation
 
-    init(entries: [MenuEntry], label: String, owner: String, keyboard: Bool) {
+    init(entries: [MenuEntry], label: String, owner: String, keyboard: Bool, isSubmenu: Bool = false) {
         self.entries = entries
         self.label = label
         self.owner = owner
+        self.isSubmenu = isSubmenu
         optionDown = NSEvent.modifierFlags.contains(.option)
-        width = MenuMetrics.bodyWidth(textWidth: Self.maxTextWidth(of: entries, indent: 0))
+        width = MenuMetrics.bodyWidth(textWidth: Self.maxTextWidth(of: entries))
         if keyboard { selection = rows.first { $0.item?.isEnabled == true }?.id }
         keyboardWins = selection != nil
     }
@@ -95,32 +101,22 @@ final class MenuModel {
     }
 
     var rows: [MenuRow] {
-        var result: [MenuRow] = []
-        for (index, entry) in entries.enumerated() {
-            let id = String(index)
-            guard case .item(let item) = entry else {
-                result.append(MenuRow(id: id, item: nil, depth: 0))
-                continue
-            }
-            result.append(MenuRow(id: id, item: item, depth: 0))
-            guard expanded == id, let submenu = item.submenu else { continue }
-            for (subIndex, subEntry) in submenu.enumerated() {
-                let sub: MenuItem? = if case .item(let value) = subEntry { value } else { nil }
-                result.append(MenuRow(id: "\(id).\(subIndex)", item: sub, depth: 1))
-            }
+        entries.enumerated().map { index, entry in
+            if case .item(let item) = entry { MenuRow(id: String(index), item: item) } else { MenuRow(id: String(index), item: nil) }
         }
-        return result
     }
 
     private var selectableRows: [MenuRow] { rows.filter { $0.item?.isEnabled == true } }
 
+    private func item(_ id: String) -> MenuItem? { rows.first { $0.id == id }?.item }
+
     // MARK: 조작
 
-    /// 줄을 활성화합니다. 하위 메뉴가 있으면 펼치거나 접고, 아니면 메뉴를 닫고 동작을 실행합니다.
+    /// 줄을 활성화합니다. 하위 메뉴가 있으면 하위 메뉴 패널을 열고 키보드 포커스를 넘기며, 아니면 메뉴를 닫고 동작을 실행합니다.
     func activate(_ id: String) {
-        guard let item = rows.first(where: { $0.id == id })?.item, item.isEnabled else { return }
+        guard let item = item(id), item.isEnabled else { return }
         if item.submenu != nil {
-            toggleSubmenu(id)
+            openSubmenu(id, keyboard: true)
             return
         }
         let action = item.action(optionDown: optionDown)
@@ -135,29 +131,27 @@ final class MenuModel {
     func moveSelection(by delta: Int) {
         let items = selectableRows
         guard !items.isEmpty else { return }
-        guard let selection, let index = items.firstIndex(where: { $0.id == selection }) else {
-            self.selection = (delta > 0 ? items.first : items.last)?.id
-            return
+        if let selection, let index = items.firstIndex(where: { $0.id == selection }) {
+            self.selection = items[(index + delta + items.count) % items.count].id
+        } else {
+            selection = (delta > 0 ? items.first : items.last)?.id
         }
-        self.selection = items[(index + delta + items.count) % items.count].id
+        closeSubmenuUnlessSelected()
     }
 
-    /// 오른쪽 화살표입니다. 고른 항목의 하위 메뉴를 펼치고 첫 항목을 고릅니다.
+    /// 오른쪽 화살표입니다. 고른 항목의 하위 메뉴를 열고 첫 항목을 고릅니다.
     func expandSelected() {
-        guard let selection, let row = rows.first(where: { $0.id == selection }),
-              row.depth == 0, row.item?.submenu != nil else { return }
-        if expanded != selection { toggleSubmenu(selection) }
-        self.selection = rows.first { $0.depth == 1 && $0.item?.isEnabled == true }?.id ?? selection
+        guard let selection else { return }
+        openSubmenu(selection, keyboard: true)
     }
 
-    /// 왼쪽 화살표입니다. 하위 메뉴 안이면 접고 부모를 고르고, 첫 단계면 메뉴를 닫습니다.
+    /// 왼쪽 화살표입니다. 하위 메뉴 패널이면 그 패널을 닫고 부모 항목으로 돌아가며, 첫 단계 메뉴면 메뉴를 닫습니다.
     func collapseOrClose() {
-        guard let expanded, selection?.hasPrefix("\(expanded).") == true else {
+        if isSubmenu {
+            FlyoutController.shared.closeSubmenu()
+        } else {
             FlyoutController.shared.close(owner: owner)
-            return
         }
-        selection = expanded
-        toggleSubmenu(expanded)
     }
 
     /// 글자를 치면 그 글자로 시작하는 다음 항목을 고릅니다.
@@ -170,16 +164,33 @@ final class MenuModel {
             let row = items[(start + offset) % items.count]
             if row.item?.title(optionDown: optionDown).lowercased().hasPrefix(query) == true {
                 selection = row.id
+                closeSubmenuUnlessSelected()
                 return
             }
         }
     }
 
-    /// 포인터가 줄 위에서 움직이면 키보드로 고른 줄을 풀고 호버 모양이 보이게 합니다.
-    func pointerMoved() {
-        guard keyboardWins else { return }
-        selection = nil
-        keyboardWins = false
+    /// 포인터가 줄 위에서 실제로 움직였으면 키보드로 고른 줄을 풀고 호버 모양이 보이게 한 뒤 true를 돌려줍니다.
+    /// 메뉴가 제자리의 포인터 아래에 열리거나 내용이 바뀌어 생긴 호버 알림은 위치가 같으므로 무시합니다.
+    func pointerMoved() -> Bool {
+        let location = NSEvent.mouseLocation
+        guard location != lastPointerLocation else { return false }
+        lastPointerLocation = location
+        if keyboardWins {
+            selection = nil
+            keyboardWins = false
+        }
+        return true
+    }
+
+    /// 포인터가 줄 위에 있을 때 부릅니다. 하위 메뉴가 있는 줄이면 패널을 열고, 다른 줄이면 열려 있는 하위 메뉴를 닫습니다.
+    func pointerEntered(_ id: String) {
+        guard !isSubmenu else { return }
+        if item(id)?.submenu != nil, item(id)?.isEnabled == true {
+            openSubmenu(id, keyboard: false)
+        } else if openSubmenuRow != nil {
+            FlyoutController.shared.closeSubmenu()
+        }
     }
 
     func accessibilityTitle(of item: MenuItem) -> String {
@@ -188,28 +199,53 @@ final class MenuModel {
         return title
     }
 
-    func isExpanded(_ id: String) -> Bool { expanded == id }
+    /// 하위 메뉴 패널이 닫힐 때 컨트롤러가 부릅니다. 하위 메뉴가 키 창이었으면 그 부모 항목을 고르고 키보드 포커스를 돌려받습니다.
+    fileprivate func submenuDidClose(returningKey: Bool) {
+        let row = openSubmenuRow
+        openSubmenuRow = nil
+        guard returningKey, let row else { return }
+        selection = row
+        focusRequest += 1
+    }
 
-    private func toggleSubmenu(_ id: String) {
-        expanded = expanded == id ? nil : id
-        Task { [owner] in
-            try? await Task.sleep(for: .milliseconds(50))
-            FlyoutController.shared.refit(owner: owner)
+    /// `id` 줄의 하위 메뉴 패널을 엽니다. `keyboard`가 true면 패널이 키 창이 되고 첫 항목을 고릅니다.
+    private func openSubmenu(_ id: String, keyboard: Bool) {
+        guard !isSubmenu, let item = item(id), item.isEnabled, let submenu = item.submenu else { return }
+        if openSubmenuRow == id {
+            if keyboard { FlyoutController.shared.focusSubmenu() }
+            return
         }
+        let content = MenuFlyout.makeContent(
+            entries: submenu, label: "\(item.title) 하위 메뉴", owner: owner, keyboard: keyboard, isSubmenu: true)
+        FlyoutController.shared.showSubmenu(
+            content: content, owner: owner, offsetFromCardTop: heightAbove(id), takesKey: keyboard
+        ) { [weak self] returningKey in self?.submenuDidClose(returningKey: returningKey) }
+        openSubmenuRow = id
+    }
+
+    private func closeSubmenuUnlessSelected() {
+        if let openSubmenuRow, openSubmenuRow != selection { FlyoutController.shared.closeSubmenu() }
     }
 
     // MARK: 치수
 
-    private static func maxTextWidth(of entries: [MenuEntry], indent: CGFloat) -> CGFloat {
+    /// `id` 줄 위에 쌓인 줄들의 높이 합입니다. 하위 메뉴 패널의 위 끝은 카드 위 끝에서 이만큼 아래입니다.
+    private func heightAbove(_ id: String) -> CGFloat {
+        var height: CGFloat = 0
+        for row in rows {
+            if row.id == id { break }
+            height += row.item == nil ? MenuMetrics.separatorHeight : DesignTokens.menuItemHeight
+        }
+        return height
+    }
+
+    private static func maxTextWidth(of entries: [MenuEntry]) -> CGFloat {
         entries.reduce(0) { widest, entry in
             guard case .item(let item) = entry else { return widest }
-            var width = indent + min(textWidth(item.title, font), maxTitleWidth)
-            if let alternate = item.optionAlternate { width = max(width, indent + textWidth(alternate.title, font)) }
+            var width = min(textWidth(item.title, font), maxTitleWidth)
+            if let alternate = item.optionAlternate { width = max(width, textWidth(alternate.title, font)) }
             if let trailing = item.trailingText { width += DesignTokens.space12 + textWidth(trailing, trailingFont) }
-            if let submenu = item.submenu {
-                width += DesignTokens.space12 + chevronWidth
-                width = max(width, maxTextWidth(of: submenu, indent: DesignTokens.space16))
-            }
+            if item.submenu != nil { width += DesignTokens.space12 + chevronWidth }
             return max(widest, width)
         }
     }
@@ -245,6 +281,7 @@ struct MenuFlyoutView: View {
         .focusEffectDisabled()
         .focused($isFocused)
         .onAppear { isFocused = true }
+        .onChange(of: model.focusRequest) { isFocused = true }
         .onKeyPress(phases: .down) { press in
             switch press.key {
             case .upArrow: model.moveSelection(by: -1)
@@ -282,7 +319,7 @@ private struct MenuItemRow: View {
                 switch phase {
                 case .active:
                     isHovering = true
-                    model.pointerMoved()
+                    if model.pointerMoved() { model.pointerEntered(row.id) }
                 case .ended:
                     isHovering = false
                 }
@@ -306,13 +343,13 @@ private struct MenuItemRow: View {
                     .foregroundStyle(Theme.swiftUIColor(DesignTokens.textSecondary))
             }
             if item.submenu != nil {
-                Image(systemName: model.isExpanded(row.id) ? "chevron.down" : "chevron.right")
+                Image(systemName: "chevron.right")
                     .font(.system(size: 10, weight: .semibold))
                     .accessibilityHidden(true)
             }
         }
         .foregroundStyle(Theme.swiftUIColor(item.isEnabled ? DesignTokens.textPrimary : DesignTokens.textDisabled))
-        .padding(.leading, DesignTokens.space12 + (row.depth > 0 ? DesignTokens.space16 : 0))
+        .padding(.leading, DesignTokens.space12)
         .padding(.trailing, DesignTokens.space12)
         .frame(height: DesignTokens.menuItemHeight)
         .background(RoundedRectangle(cornerRadius: DesignTokens.radiusSm).fill(fill))
@@ -338,9 +375,9 @@ private struct MenuItemRow: View {
 /// 메뉴를 담아 플라이아웃에 올릴 내용 뷰를 만듭니다.
 @MainActor
 enum MenuFlyout {
-    /// `keyboard`가 true면 첫 항목을 골라 둡니다.
-    static func makeContent(entries: [MenuEntry], label: String, owner: String, keyboard: Bool) -> NSView {
-        let model = MenuModel(entries: entries, label: label, owner: owner, keyboard: keyboard)
+    /// `keyboard`가 true면 첫 항목을 골라 둡니다. `isSubmenu`는 하위 메뉴 패널의 내용일 때 true입니다.
+    static func makeContent(entries: [MenuEntry], label: String, owner: String, keyboard: Bool, isSubmenu: Bool = false) -> NSView {
+        let model = MenuModel(entries: entries, label: label, owner: owner, keyboard: keyboard, isSubmenu: isSubmenu)
         let view = FlyoutHostingView(rootView: MenuFlyoutView(model: model))
         view.onDismiss = { [weak model] in model?.stop() }
         model.start()

@@ -19,24 +19,41 @@ struct ClickActionTests {
         #expect(ClickAction.decide(for: item(windows: [win("w")]), isHidden: true) == .unhide)
     }
 
-    @Test func noWindowsActivates() {
-        #expect(ClickAction.decide(for: item(), isHidden: false) == .activateApp)
+    @Test func noWindowsReopens() {
+        #expect(ClickAction.decide(for: item(), isHidden: false) == .reopen)
     }
 
-    @Test func multipleWindowsShowsList() {
-        #expect(ClickAction.decide(for: item(windows: [win("a"), win("b")]), isHidden: false) == .showWindows)
-    }
-
-    @Test func singleMinimizedRestores() {
+    @Test func topMinimizedRestores() {
         #expect(ClickAction.decide(for: item(windows: [win("w", minimized: true)]), isHidden: false) == .restore(windowID: "w"))
     }
 
-    @Test func singleFrontFocusedMinimizes() {
+    @Test func topFrontFocusedMinimizes() {
         #expect(ClickAction.decide(for: item(frontmost: true, windows: [win("w", focused: true)]), isHidden: false) == .minimize(windowID: "w"))
     }
 
-    @Test func singleBackgroundRaises() {
+    @Test func topBackgroundRaises() {
         #expect(ClickAction.decide(for: item(windows: [win("w", focused: true)]), isHidden: false) == .raise(windowID: "w"))
         #expect(ClickAction.decide(for: item(frontmost: true, windows: [win("w")]), isHidden: false) == .raise(windowID: "w"))
+    }
+
+    @Test func multipleWindowsUseFocusedWindowAsTop() {
+        let windows = [win("a"), win("b", focused: true), win("c")]
+        #expect(ClickAction.decide(for: item(frontmost: true, windows: windows), isHidden: false) == .minimize(windowID: "b"))
+        #expect(ClickAction.decide(for: item(frontmost: false, windows: windows), isHidden: false) == .raise(windowID: "b"))
+    }
+
+    @Test func multipleWindowsWithoutFocusUseFirstVisibleWindow() {
+        let windows = [win("a", minimized: true), win("b"), win("c")]
+        #expect(ClickAction.decide(for: item(frontmost: true, windows: windows), isHidden: false) == .raise(windowID: "b"))
+    }
+
+    @Test func allMinimizedRestoresFirst() {
+        let windows = [win("a", minimized: true), win("b", minimized: true)]
+        #expect(ClickAction.decide(for: item(windows: windows), isHidden: false) == .restore(windowID: "a"))
+    }
+
+    @Test func multipleWindowsNeverOpenPreview() {
+        let result = ClickAction.decide(for: item(windows: [win("a"), win("b")]), isHidden: false)
+        #expect(result == .raise(windowID: "a"))
     }
 }

@@ -110,6 +110,7 @@ final class TaskbarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        HoverKeyTap.shared.clear()
         if store.settings.hideDock { dockController.restore(waitForDock: true) }
     }
 

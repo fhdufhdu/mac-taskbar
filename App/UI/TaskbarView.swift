@@ -115,7 +115,11 @@ final class ScreenModel {
     // MARK: 키보드 포커스
 
     /// 키보드 포커스를 받을 수 있는 `id` 순서입니다. 앱 버튼 뒤에 휴지통이 옵니다.
-    private var focusOrder: [String] { items.map(\.id) + [Self.trashOwner] }
+    /// 앱 영역 밖으로 넘쳐 잘린 버튼은 뺍니다.
+    private var focusOrder: [String] {
+        guard let layout else { return items.map(\.id) + [Self.trashOwner] }
+        return items.indices.filter { !layout.isButtonClipped(at: $0) }.map { items[$0].id } + [Self.trashOwner]
+    }
 
     /// 키보드로 작업표시줄을 쓰는 중이면 true입니다.
     private(set) var isKeyboardActive = false
@@ -161,12 +165,11 @@ final class ScreenModel {
 
     /// `owner` 버튼을 클릭한 것과 같게 동작합니다. 키보드와 보조 기술의 기본 동작이 씁니다.
     func activate(_ owner: String, store: TaskbarStore) {
-        let wasOpen = FlyoutController.shared.isOpen(owner: owner)
         FlyoutController.shared.close()
         if owner == Self.trashOwner {
             store.trash.openTrash()
         } else if let item = items.first(where: { $0.id == owner }) {
-            store.click(item) { if !wasOpen { showWindows(item, store: store) } }
+            store.click(item)
         }
     }
 
@@ -218,11 +221,13 @@ final class ScreenModel {
         if isKeyboardActive {
             let oldOrder = focusOrder
             let oldIndex = focusedID.flatMap { oldOrder.firstIndex(of: $0) }
-            focusedID = TaskbarFocus.restored(
-                id: focusedID, in: newItems.map(\.id) + [Self.trashOwner], previousIndex: oldIndex)
+            if items != newItems { items = newItems }
+            if layout != newLayout { layout = newLayout }
+            focusedID = TaskbarFocus.restored(id: focusedID, in: focusOrder, previousIndex: oldIndex)
+        } else {
+            if items != newItems { items = newItems }
+            if layout != newLayout { layout = newLayout }
         }
-        if items != newItems { items = newItems }
-        if layout != newLayout { layout = newLayout }
         if let drag {
             let index = newItems.firstIndex { $0.id == drag.id }
             let frame = index.flatMap { newLayout.buttonFrames.indices.contains($0) ? newLayout.buttonFrames[$0] : nil }
@@ -248,8 +253,8 @@ struct TaskbarView: View {
                         TaskbarButtonView(
                             item: item, frame: frame, isDragging: isDragged, isFocused: model.isFocused(item.id),
                             labelMode: layout.labelMode, sizeClass: layout.sizeClass,
+                            isClipped: layout.isButtonClipped(at: model.items.firstIndex { $0.id == item.id } ?? -1),
                             onHoverChange: hoverHandler(for: item, frame: frame, barHeight: layout.barHeight),
-                            onShowWindows: { model.showWindows(item, store: store) },
                             onActivate: { model.activate(item.id, store: store) },
                             onContextMenu: { model.openContextMenu(for: item.id, store: store) },
                             onDragChange: { model.dragChanged(id: item.id, translationX: $0, pointerX: $1) },
@@ -292,7 +297,7 @@ struct TaskbarView: View {
     private func divider(x: CGFloat, barHeight: CGFloat) -> some View {
         Rectangle()
             .fill(Theme.swiftUIColor(DesignTokens.divider))
-            .frame(width: TaskbarMetrics.dividerWidth, height: TaskbarMetrics.dividerHeight)
+            .frame(width: TaskbarLayout.dividerWidth, height: TaskbarMetrics.dividerHeight)
             .offset(x: x, y: (barHeight - TaskbarMetrics.dividerHeight) / 2)
             .accessibilityHidden(true)
     }
@@ -302,13 +307,29 @@ struct TaskbarView: View {
     }
 
     /// 창이 있는 실행 중인 앱은 포인터를 올릴 때 창 플라이아웃을, 창이 없는 앱과 실행 중이 아닌 핀은 이름표를 엽니다.
+    /// 실행 중인 앱 버튼 위에서는 Q 키로 앱을 종료할 수 있습니다.
     private func hoverHandler(for item: TaskbarItem, frame: CGRect, barHeight: CGFloat) -> (Bool) -> Void {
-        guard item.isRunning, !item.windows.isEmpty else {
-            return tooltipHover(owner: item.id, frame: frame, barHeight: barHeight) { item.name }
+        let flyoutHover: (Bool) -> Void
+        if item.isRunning, !item.windows.isEmpty {
+            let delay = Double(store.settings.settings.previewDelayMs) / 1000
+            flyoutHover = hover(owner: item.id, frame: frame, barHeight: barHeight, kind: .preview, delay: delay) { screen in
+                WindowsFlyout.makeContent(for: item, store: store, screen: screen, keyboard: false)
+            }
+        } else {
+            flyoutHover = tooltipHover(owner: item.id, frame: frame, barHeight: barHeight) { item.name }
         }
-        let delay = Double(store.settings.settings.previewDelayMs) / 1000
-        return hover(owner: item.id, frame: frame, barHeight: barHeight, kind: .preview, delay: delay) { screen in
-            WindowsFlyout.makeContent(for: item, store: store, screen: screen, keyboard: false)
+        guard item.isRunning else { return flyoutHover }
+        let keyOwner = "button:\(item.id)"
+        return { isInside in
+            flyoutHover(isInside)
+            if isInside, model.drag == nil {
+                HoverKeyTap.shared.enter(.init(owner: keyOwner, kind: .appButton) { [store] action in
+                    guard action == .quitApp else { return }
+                    store.pids(for: item).forEach { AppActions.quit(pid: $0, force: false) }
+                })
+            } else {
+                HoverKeyTap.shared.leave(owner: keyOwner)
+            }
         }
     }
 

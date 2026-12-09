@@ -44,7 +44,10 @@ private struct WindowRow: View {
     var body: some View {
         Button { model.activate(window) } label: { row }
             .buttonStyle(PressReportingStyle(isPressed: $isPressed))
-            .onHover { isHovering = $0 }
+            .onHover {
+                isHovering = $0
+                model.hoverChanged($0, window: window)
+            }
             .accessibilityLabel(model.accessibilityTitle(of: window))
             .accessibilityAddTraits(window.isFocused ? .isSelected : [])
             .accessibilityAction(named: "닫기") { model.close(window) }

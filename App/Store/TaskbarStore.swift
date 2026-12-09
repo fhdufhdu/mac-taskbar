@@ -91,8 +91,8 @@ final class TaskbarStore {
         return shown.compactMap { infos[$0.id] }
     }
 
-    /// 버튼을 왼쪽 클릭했을 때의 동작을 지금 상태로 정해 실행합니다. 창 플라이아웃을 보여야 하면 `showWindows`를 부릅니다.
-    func click(_ item: TaskbarItem, showWindows: () -> Void) {
+    /// 버튼을 왼쪽 클릭했을 때의 동작을 지금 상태로 정해 실행합니다.
+    func click(_ item: TaskbarItem) {
         let pids = pids(for: item)
         let allWindows = pids.flatMap { windowsMonitor.windows(pid: $0) }
         let current = currentItem(for: item, pids: pids, allWindows: allWindows)
@@ -102,14 +102,10 @@ final class TaskbarStore {
         switch ClickAction.decide(for: current, isHidden: isHidden) {
         case .launch: AppActions.launch(bundleID: item.id)
         case .unhide: AppActions.unhide(pids: pids)
-        case .activateApp:
-            let target = allWindows.first?.pid ?? pids.first
-            target.map { AppActions.showMainWindow(pid: $0, hasWindows: !allWindows.isEmpty) }
+        case .reopen: pids.first.map(AppActions.reopen)
         case .raise(let id): window(id).map(AppActions.raise)
         case .minimize(let id): window(id).map(AppActions.minimize)
         case .restore(let id): window(id).map(AppActions.restore)
-        case .showWindows:
-            showWindows()
         }
     }
 
