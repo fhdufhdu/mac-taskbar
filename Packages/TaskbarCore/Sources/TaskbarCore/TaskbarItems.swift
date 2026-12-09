@@ -73,10 +73,18 @@ public enum TaskbarItems {
         let sorted = apps.enumerated()
             .sorted { ($0.element.launchOrder, $0.offset) < ($1.element.launchOrder, $1.offset) }
             .map(\.element)
-        var byBundleID: [String: AppSnapshot] = [:]
+        var groups: [(id: String, apps: [AppSnapshot])] = []
+        var groupIndex: [String: Int] = [:]
         for app in sorted {
-            if let id = app.bundleID, byBundleID[id] == nil { byBundleID[id] = app }
+            let id = itemID(for: app)
+            if let index = groupIndex[id] {
+                groups[index].apps.append(app)
+            } else {
+                groupIndex[id] = groups.count
+                groups.append((id, [app]))
+            }
         }
+        let merged: [String: AppSnapshot] = Dictionary(uniqueKeysWithValues: groups.map { ($0.id, merge($0.apps)) })
 
         func filtered(_ windows: [WindowSummary]) -> [WindowSummary] {
             guard ownScreenOnly, let screenFrame else { return windows }
@@ -102,16 +110,32 @@ public enum TaskbarItems {
         }
 
         var items = pins.bundleIDs.map { id in
-            item(id: id, snapshot: byBundleID[id], isPinned: true, fallbackName: pinnedNames[id] ?? id)
+            item(id: id, snapshot: merged[id], isPinned: true, fallbackName: pinnedNames[id] ?? id)
         }
-        for app in sorted {
-            if let id = app.bundleID, pins.contains(id) { continue }
-            let id = app.bundleID ?? app.pid.map { "pid:\($0)" } ?? "name:\(app.name)"
-            let built = item(id: id, snapshot: app, isPinned: false, fallbackName: app.name)
+        for group in groups where !pins.contains(group.id) {
+            let built = item(id: group.id, snapshot: merged[group.id], isPinned: false, fallbackName: group.id)
             if ownScreenOnly, screenFrame != nil, built.windows.isEmpty { continue }
             items.append(built)
         }
         return items
+    }
+
+    private static func itemID(for app: AppSnapshot) -> String {
+        app.bundleID ?? app.pid.map { "pid:\($0)" } ?? "name:\(app.name)"
+    }
+
+    /// 같은 버튼에 속한 인스턴스를 하나로 합칩니다. `apps`는 실행 순서대로 정렬되어 있어야 합니다.
+    private static func merge(_ apps: [AppSnapshot]) -> AppSnapshot {
+        let first = apps[0]
+        return AppSnapshot(
+            bundleID: first.bundleID,
+            pid: first.pid,
+            name: first.name,
+            launchOrder: first.launchOrder,
+            isActive: apps.contains(where: \.isActive),
+            isHidden: apps.allSatisfy(\.isHidden),
+            windows: apps.flatMap(\.windows)
+        )
     }
 
     private static func label(windows: [WindowSummary], appName: String) -> String {

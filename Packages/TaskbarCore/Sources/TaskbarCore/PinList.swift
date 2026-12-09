@@ -8,6 +8,16 @@ public struct PinList: Codable, Equatable, Sendable {
         self.bundleIDs = bundleIDs
     }
 
+    public init(from decoder: Decoder) throws {
+        let ids = try decoder.container(keyedBy: CodingKeys.self).decode([String].self, forKey: .bundleIDs)
+        self.init()
+        for id in ids { pin(id) }
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case bundleIDs
+    }
+
     public func contains(_ id: String) -> Bool {
         bundleIDs.contains(id)
     }
@@ -26,11 +36,15 @@ public struct PinList: Codable, Equatable, Sendable {
         bundleIDs.removeAll { $0 == id }
     }
 
-    /// 목록에 없는 ID는 무시합니다. `index`가 범위 밖이면 끝으로 옮깁니다.
+    /// 목록에 없는 ID는 무시합니다. `index`가 범위 밖(음수 포함)이면 끝으로 옮깁니다.
     public mutating func move(_ id: String, to index: Int) {
         guard let from = bundleIDs.firstIndex(of: id) else { return }
         bundleIDs.remove(at: from)
-        bundleIDs.insert(id, at: min(max(index, 0), bundleIDs.count))
+        if (0...bundleIDs.count).contains(index) {
+            bundleIDs.insert(id, at: index)
+        } else {
+            bundleIDs.append(id)
+        }
     }
 
     /// Dock 설정의 `persistent-apps` 순서대로 번들 ID를 읽습니다. 번들 ID가 없거나 중복인 항목은 건너뜁니다.

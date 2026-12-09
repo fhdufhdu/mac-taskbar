@@ -75,4 +75,40 @@ struct TaskbarItemsTests {
         #expect(items[0].badge == "3")
         #expect(items[1].badge == nil)
     }
+
+    @Test func nilFrameWindowDroppedWhenOwnScreenOnly() {
+        let screen = CGRect(x: 0, y: 0, width: 100, height: 100)
+        let items = build(["a"], [app("a", windows: [win("1", "t", frame: nil)])], screen: screen, own: true)
+        #expect(items[0].windows.isEmpty)
+    }
+
+    @Test func ownScreenWithNilScreenFrameKeepsEverything() {
+        let items = build([], [app("a", windows: [win("1", "t", frame: nil)]), app("b", order: 1)], screen: nil, own: true)
+        #expect(items.count == 2)
+        #expect(items[0].windows.count == 1)
+    }
+
+    @Test func pinnedNamesFallback() {
+        let items = TaskbarItems.build(pins: PinList(bundleIDs: ["x", "y"]), apps: [], badges: [:], screenFrame: nil, ownScreenOnly: false, pinnedNames: ["x": "엑스"])
+        #expect(items.map(\.name) == ["엑스", "y"])
+        #expect(items.map(\.label) == ["엑스", "y"])
+    }
+
+    @Test func sameBundleIDInstancesMerge() {
+        let a1 = app("a", pid: 1, order: 1, active: false, windows: [win("1", "하나")])
+        let other = app("o", pid: 3, order: 2)
+        let a2 = app("a", pid: 2, order: 3, active: true, windows: [win("2", "둘")])
+        let items = build([], [a2, other, a1])
+        #expect(items.map(\.id) == ["a", "o"])
+        #expect(items[0].windows.map(\.id) == ["1", "2"])
+        #expect(items[0].isFrontmost)
+        let pinned = build(["a"], [a1, a2])
+        #expect(pinned.count == 1)
+        #expect(pinned[0].isPinned && pinned[0].windows.count == 2)
+    }
+
+    @Test func noBundleIDNoPidUsesName() {
+        let snap = AppSnapshot(bundleID: nil, pid: nil, name: "N", launchOrder: 0, isActive: false, isHidden: false, windows: [])
+        #expect(build([], [snap, snap]).map(\.id) == ["name:N"])
+    }
 }

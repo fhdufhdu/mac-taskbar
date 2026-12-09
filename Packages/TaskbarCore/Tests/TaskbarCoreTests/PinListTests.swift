@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import TaskbarCore
 
@@ -51,5 +52,19 @@ struct PinListTests {
             ] as [[String: Any]],
         ]
         #expect(PinList.importing(dockPlist: plist).bundleIDs == ["com.a", "com.b"])
+    }
+
+    @Test func moveNegativeIndexGoesToEnd() {
+        var list = PinList(bundleIDs: ["a", "b", "c"])
+        list.move("a", to: -1)
+        #expect(list.bundleIDs == ["b", "c", "a"])
+    }
+
+    @Test func decodingDropsDuplicates() throws {
+        let data = Data(#"{"bundleIDs":["a","b","a"]}"#.utf8)
+        let list = try JSONDecoder().decode(PinList.self, from: data)
+        #expect(list.bundleIDs == ["a", "b"])
+        let round = try JSONDecoder().decode(PinList.self, from: JSONEncoder().encode(list))
+        #expect(round == list)
     }
 }
