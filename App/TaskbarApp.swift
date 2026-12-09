@@ -1,5 +1,6 @@
 import AppKit
 import ApplicationServices
+import Observation
 import OSLog
 import ServiceManagement
 import TaskbarCore
@@ -24,6 +25,8 @@ final class TaskbarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let store = SettingsStore()
     private lazy var taskbarStore = TaskbarStore(settings: store)
     private lazy var panelController = TaskbarPanelController(store: taskbarStore)
+    private let dockController = DockAutohideController()
+    private var termSource: DispatchSourceSignal?
     private var reservations: [CGDirectDisplayID: CGFloat] = [:]
     private lazy var windowAvoider = WindowAvoider(reservedScreens: { [weak self] in
         self?.reservedScreens() ?? []
@@ -70,7 +73,32 @@ final class TaskbarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         panelController.start()
         windowAvoider.start()
+        trackHideDock()
+        installTerminationSignalHandler()
         Self.logger.info("launch finished, status item installed")
+    }
+
+    /// 독 숨기기 설정이 바뀔 때마다 독을 숨기거나 되돌립니다. 처음 호출할 때도 현재 설정을 반영합니다.
+    private func trackHideDock() {
+        let hide = withObservationTracking {
+            store.settings.hideDock
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.trackHideDock() }
+        }
+        if hide { dockController.apply() } else { dockController.restore() }
+    }
+
+    /// SIGTERM을 일반 종료 경로로 보내 독을 되돌린 뒤 끝냅니다.
+    private func installTerminationSignalHandler() {
+        signal(SIGTERM, SIG_IGN)
+        let source = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
+        source.setEventHandler { NSApp.terminate(nil) }
+        source.resume()
+        termSource = source
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        if store.settings.hideDock { dockController.restore(waitForDock: true) }
     }
 
     /// 작업표시줄 패널이 있는 화면마다 지금의 프레임과 사용 가능 영역에 막대 높이를 더해 돌려줍니다.
