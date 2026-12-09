@@ -14,6 +14,43 @@ final class ScreenModel {
         self.displayID = displayID
     }
 
+    static let trashOwner = "trash"
+
+    /// `frame`은 작업표시줄 안(왼쪽 위 원점) 좌표이고, 화면 좌표로 바꿔 플라이아웃 기준으로 씁니다.
+    func placement(frame: CGRect, barHeight: CGFloat) -> (screen: NSScreen, anchor: CGRect, barTop: CGFloat)? {
+        guard let screen = NSScreen.screens.first(where: {
+            ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value == displayID
+        }) else { return nil }
+        let anchor = CGRect(
+            x: screen.frame.minX + frame.minX, y: screen.frame.minY + barHeight - frame.maxY,
+            width: frame.width, height: frame.height)
+        return (screen, anchor, screen.frame.minY + barHeight)
+    }
+
+    /// `owner`(앱 버튼의 `id` 또는 `trashOwner`) 버튼 위에 우클릭 메뉴를 엽니다. 우클릭, Control+클릭, 키보드 메뉴 키가 같은 함수를 씁니다.
+    /// `keyboard`가 true면 첫 항목을 골라 둡니다.
+    func openContextMenu(for owner: String, store: TaskbarStore, keyboard: Bool = false) {
+        guard let layout else { return }
+        let frame: CGRect
+        let entries: [MenuEntry]
+        let label: String
+        if owner == Self.trashOwner {
+            frame = layout.trashFrame
+            entries = ContextMenuEntries.trash(store: store)
+            label = "휴지통 메뉴"
+        } else if let index = items.firstIndex(where: { $0.id == owner }), layout.buttonFrames.indices.contains(index) {
+            frame = layout.buttonFrames[index]
+            entries = ContextMenuEntries.app(items[index], store: store)
+            label = "\(items[index].name) 메뉴"
+        } else {
+            return
+        }
+        guard !entries.isEmpty, let place = placement(frame: frame, barHeight: layout.barHeight) else { return }
+        FlyoutController.shared.show(
+            content: MenuFlyout.makeContent(entries: entries, label: label, owner: owner, keyboard: keyboard),
+            anchor: place.anchor, barTop: place.barTop, on: place.screen, kind: .menu, owner: owner)
+    }
+
     func apply(items newItems: [TaskbarItem], layout newLayout: LayoutResult) {
         if items != newItems { items = newItems }
         if layout != newLayout { layout = newLayout }
@@ -34,7 +71,8 @@ struct TaskbarView: View {
                     TaskbarButtonView(
                         item: item, frame: frame, labelMode: layout.labelMode, sizeClass: layout.sizeClass,
                         onHoverChange: hoverHandler(for: item, frame: frame, barHeight: layout.barHeight),
-                        onShowWindows: { showWindows(item, frame: frame, barHeight: layout.barHeight) })
+                        onShowWindows: { showWindows(item, frame: frame, barHeight: layout.barHeight) },
+                        onContextMenu: { model.openContextMenu(for: item.id, store: store) })
                         .offset(x: frame.minX, y: frame.minY)
                 }
                 Rectangle()
@@ -43,9 +81,10 @@ struct TaskbarView: View {
                     .offset(x: layout.dividerX, y: (layout.barHeight - TaskbarMetrics.dividerHeight) / 2)
                 TrashButtonView(
                     frame: layout.trashFrame, sizeClass: layout.sizeClass,
-                    onHoverChange: tooltipHover(owner: Self.trashOwner, frame: layout.trashFrame, barHeight: layout.barHeight) {
+                    onHoverChange: tooltipHover(owner: ScreenModel.trashOwner, frame: layout.trashFrame, barHeight: layout.barHeight) {
                         TooltipText.trash()
-                    })
+                    },
+                    onContextMenu: { model.openContextMenu(for: ScreenModel.trashOwner, store: store) })
                     .offset(x: layout.trashFrame.minX, y: layout.trashFrame.minY)
             }
         }
@@ -54,8 +93,6 @@ struct TaskbarView: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel("작업표시줄")
     }
-
-    private static let trashOwner = "trash"
 
     /// 실행 중인 앱은 창이 둘 이상이거나(레이블을 숨기면 하나여도) 포인터를 올릴 때 창 플라이아웃을, 실행 중이 아닌 핀은 이름표를 엽니다.
     private func hoverHandler(for item: TaskbarItem, frame: CGRect, barHeight: CGFloat) -> (Bool) -> Void {
@@ -103,16 +140,8 @@ struct TaskbarView: View {
         }
     }
 
-    /// `frame`은 작업표시줄 안(왼쪽 위 원점) 좌표이고, 화면 좌표로 바꿔 플라이아웃 기준으로 씁니다.
     private func placement(frame: CGRect, barHeight: CGFloat) -> (screen: NSScreen, anchor: CGRect, barTop: CGFloat)? {
-        let displayID = model.displayID
-        guard let screen = NSScreen.screens.first(where: {
-            ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value == displayID
-        }) else { return nil }
-        let anchor = CGRect(
-            x: screen.frame.minX + frame.minX, y: screen.frame.minY + barHeight - frame.maxY,
-            width: frame.width, height: frame.height)
-        return (screen, anchor, screen.frame.minY + barHeight)
+        model.placement(frame: frame, barHeight: barHeight)
     }
 
     private var background: some View {

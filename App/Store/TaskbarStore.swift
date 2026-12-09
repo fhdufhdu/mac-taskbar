@@ -122,11 +122,16 @@ final class TaskbarStore {
     }
 
     /// 버튼에 속한 실행 중인 프로세스입니다.
-    private func pids(for item: TaskbarItem) -> [Int32] {
+    func pids(for item: TaskbarItem) -> [Int32] {
         if item.id.hasPrefix("pid:"), let pid = Int32(item.id.dropFirst(4)) {
             return runningApps.contains { $0.pid == pid } ? [pid] : []
         }
         return runningApps.filter { $0.bundleIdentifier == item.id }.map(\.pid)
+    }
+
+    /// 버튼에 속한 모든 프로세스의 창입니다. 화면 설정과 상관없이 보관한 값 전체입니다.
+    func allWindowInfos(for item: TaskbarItem) -> [WindowInfo] {
+        pids(for: item).flatMap { windowsMonitor.windows(pid: $0) }
     }
 
     func icon(for item: TaskbarItem) -> NSImage {
@@ -160,7 +165,7 @@ final class TaskbarStore {
         }
     }
 
-    private func appURL(for itemID: String) -> URL? {
+    func appURL(for itemID: String) -> URL? {
         if let url = runningApps.first(where: { $0.bundleIdentifier == itemID })?.bundleURL { return url }
         if itemID.hasPrefix("pid:"), let pid = Int32(itemID.dropFirst(4)),
            let url = runningApps.first(where: { $0.pid == pid })?.bundleURL { return url }

@@ -56,6 +56,17 @@ enum AppActions {
         }
     }
 
+    /// 앱의 모든 창을 최소화에서 풀고 앞으로 가져옵니다.
+    static func showAllWindows(_ windows: [WindowInfo], pids: [Int32]) {
+        Task.detached {
+            for window in windows {
+                try? window.element.setAttribute(kAXMinimizedAttribute, kCFBooleanFalse)
+                try? window.element.perform(kAXRaiseAction)
+            }
+            for pid in pids { await activate(pid: pid) }
+        }
+    }
+
     static func reveal(_ url: URL) {
         NSWorkspace.shared.activateFileViewerSelecting([url])
     }
@@ -68,6 +79,30 @@ enum AppActions {
     static func quit(pid: Int32, force: Bool) {
         guard let app = NSRunningApplication(processIdentifier: pid) else { return }
         if force { app.forceTerminate() } else { app.terminate() }
+    }
+
+    /// Finder에서 휴지통 폴더를 엽니다.
+    static func openTrash() {
+        NSWorkspace.shared.open(URL.homeDirectory.appending(path: ".Trash"))
+    }
+
+    /// Finder에게 휴지통을 비우게 합니다. Finder를 제어할 자동화 권한이 필요합니다.
+    static func emptyTrash() {
+        let process = Process()
+        process.executableURL = URL(filePath: "/usr/bin/osascript")
+        process.arguments = ["-e", "tell application \"Finder\" to empty trash"]
+        let errors = Pipe()
+        process.standardError = errors
+        process.terminationHandler = { finished in
+            guard finished.terminationStatus != 0 else { return }
+            let message = String(data: errors.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+            logger.error("empty trash failed: \(message, privacy: .public)")
+        }
+        do {
+            try process.run()
+        } catch {
+            logger.error("empty trash failed: \(error.localizedDescription, privacy: .public)")
+        }
     }
 
     private static func activate(pid: Int32) {

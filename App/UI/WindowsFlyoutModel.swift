@@ -168,7 +168,7 @@ final class WindowsFlyoutModel {
 }
 
 /// 첫 클릭이 창 활성화에 쓰이지 않고 바로 컨트롤에 전달되며, 플라이아웃이 닫힐 때 알림을 받는 호스팅 뷰입니다.
-private final class FlyoutHostingView<Content: View>: NSHostingView<Content>, FlyoutDismissible {
+final class FlyoutHostingView<Content: View>: NSHostingView<Content>, FlyoutDismissible {
     var onDismiss: (() -> Void)?
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }

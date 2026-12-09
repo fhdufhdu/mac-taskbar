@@ -1,4 +1,5 @@
 import AppKit
+import Observation
 import TaskbarCore
 
 enum FlyoutKind {
@@ -13,7 +14,7 @@ protocol FlyoutDismissible: AnyObject {
 
 /// 작업표시줄 위에 뜨는 플라이아웃(이름표, 미리보기, 우클릭 메뉴)을 한 번에 하나만 엽니다.
 /// 좌표는 모두 AppKit 화면 좌표입니다. `barTop`은 그 화면 작업표시줄 패널의 윗면 y입니다.
-@MainActor
+@MainActor @Observable
 final class FlyoutController {
     static let shared = FlyoutController()
 
@@ -32,12 +33,17 @@ final class FlyoutController {
     private var openTask: Task<Void, Never>?
     private var closeTask: Task<Void, Never>?
     private var pendingOwner: String?
-    private var localKeyMonitor: Any?
-    private var globalKeyMonitor: Any?
+    @ObservationIgnored private var localKeyMonitor: Any?
+    @ObservationIgnored private var globalKeyMonitor: Any?
+    @ObservationIgnored private var localClickMonitor: Any?
+    @ObservationIgnored private var globalClickMonitor: Any?
 
     private init() {}
 
     func isOpen(owner: String) -> Bool { presented?.owner == owner }
+
+    /// 우클릭 메뉴가 열려 있으면 그 메뉴를 연 버튼의 owner입니다. 버튼은 이 값으로 호버 모양을 유지합니다.
+    var menuOwner: String? { presented?.kind == .menu ? presented?.owner : nil }
 
     /// `content`를 `anchor` 위에 엽니다. 이미 열려 있는 플라이아웃은 먼저 닫습니다.
     /// 메뉴와 `takesKeyFocus`가 true인 플라이아웃만 키 창이 되며(방향키·Enter·Esc), 나머지는 키 포커스를 가져가지 않습니다.
@@ -117,10 +123,12 @@ final class FlyoutController {
 
     /// 포인터가 owner의 버튼 위에 올라왔을 때 부릅니다. 500ms 뒤에 `makeContent()`로 만든 플라이아웃을 엽니다.
     /// 같은 owner의 플라이아웃이 이미 열려 있으면 닫기 예약만 취소하고, 다른 owner의 플라이아웃이 열려 있으면 바로 닫습니다.
+    /// 우클릭 메뉴가 열려 있으면 아무 일도 하지 않습니다. 메뉴는 Esc, 바깥 클릭, 항목 실행으로만 닫힙니다.
     func hoverBegan(
         owner: String, anchor: CGRect, barTop: CGFloat, on screen: NSScreen, kind: FlyoutKind = .tooltip,
         makeContent: @escaping @MainActor () -> NSView
     ) {
+        guard presented?.kind != .menu else { return }
         closeTask?.cancel()
         if isOpen(owner: owner) {
             openTask?.cancel()
@@ -140,6 +148,7 @@ final class FlyoutController {
 
     /// 포인터가 owner의 버튼을 떠났을 때 부릅니다. 열기 예약을 취소하고, 열려 있으면 300ms 뒤 닫습니다.
     func hoverEnded(owner: String) {
+        guard presented?.kind != .menu else { return }
         if pendingOwner == owner {
             openTask?.cancel()
             pendingOwner = nil
@@ -148,6 +157,7 @@ final class FlyoutController {
     }
 
     private func flyoutHoverChanged(_ inside: Bool) {
+        guard presented?.kind != .menu else { return }
         if inside { closeTask?.cancel() } else { scheduleClose() }
     }
 
@@ -174,10 +184,13 @@ final class FlyoutController {
         current.panel.orderOut(nil)
     }
 
-    // MARK: Esc
+    // MARK: Esc와 바깥 클릭
+
+    private static let clickEvents: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
 
     private func installKeyMonitors() {
         removeKeyMonitors()
+        if presented?.kind == .menu { installClickMonitors() }
         localKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard event.keyCode == Self.escapeKeyCode else { return event }
             let consumed = MainActor.assumeIsolated { () -> Bool in
@@ -194,7 +207,24 @@ final class FlyoutController {
         }
     }
 
+    /// 우클릭 메뉴가 열려 있는 동안 메뉴 밖을 누르면 닫습니다. 누름은 아래 뷰에 그대로 전달됩니다.
+    private func installClickMonitors() {
+        localClickMonitor = NSEvent.addLocalMonitorForEvents(matching: Self.clickEvents) { [weak self] event in
+            MainActor.assumeIsolated {
+                if let self, let current = self.presented, event.window !== current.panel { self.close() }
+            }
+            return event
+        }
+        globalClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: Self.clickEvents) { [weak self] _ in
+            MainActor.assumeIsolated { self?.close() }
+        }
+    }
+
     private func removeKeyMonitors() {
+        if let localClickMonitor { NSEvent.removeMonitor(localClickMonitor) }
+        if let globalClickMonitor { NSEvent.removeMonitor(globalClickMonitor) }
+        localClickMonitor = nil
+        globalClickMonitor = nil
         if let localKeyMonitor { NSEvent.removeMonitor(localKeyMonitor) }
         if let globalKeyMonitor { NSEvent.removeMonitor(globalKeyMonitor) }
         localKeyMonitor = nil

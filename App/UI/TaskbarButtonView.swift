@@ -12,6 +12,8 @@ struct TaskbarButtonView: View {
     let onHoverChange: (Bool) -> Void
     /// 창이 둘 이상인 앱을 클릭했을 때 창 플라이아웃을 엽니다.
     let onShowWindows: () -> Void
+    /// 우클릭이나 Control+클릭으로 우클릭 메뉴를 엽니다.
+    let onContextMenu: () -> Void
     @State private var isHovering = false
     @State private var isPressed = false
     /// 누르는 순간에 이 버튼의 플라이아웃이 열려 있었는지 기억합니다. 누르면 플라이아웃이 닫히므로 클릭이 여닫기를 정합니다.
@@ -32,6 +34,7 @@ struct TaskbarButtonView: View {
         }
         .frame(width: frame.width, height: frame.height)
         .contentShape(Rectangle())
+        .overlay { ContextMenuTrigger(onOpen: onContextMenu) }
         .onHover {
             isHovering = $0
             onHoverChange($0)
@@ -65,9 +68,12 @@ struct TaskbarButtonView: View {
         store.click(item) { if !flyoutWasOpen { onShowWindows() } }
     }
 
+    /// 포인터가 올라와 있거나 이 버튼의 우클릭 메뉴가 열려 있으면 호버 모양을 냅니다.
+    private var showsHover: Bool { isHovering || FlyoutController.shared.menuOwner == item.id }
+
     private var fillColor: Color {
         if isPressed { return Theme.swiftUIColor(DesignTokens.buttonPressed) }
-        switch (item.isFrontmost, isHovering) {
+        switch (item.isFrontmost, showsHover) {
         case (true, true): return Theme.swiftUIColor(DesignTokens.buttonActiveHover)
         case (true, false): return Theme.swiftUIColor(DesignTokens.buttonActive)
         case (false, true): return Theme.swiftUIColor(DesignTokens.buttonHover)
