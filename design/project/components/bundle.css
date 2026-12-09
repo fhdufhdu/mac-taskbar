@@ -37,7 +37,6 @@
 }
 .tb-bar.compact .tb-icon { border-radius: 4px; font-size: 9px; }
 .tb-bar.compact .tb-ind { bottom: 1px; }
-.tb-bar.compact .tb-divider { height: 16px; }
 .tb-bar.compact .tb-badge { top: -4px; left: calc(100% - 5px); min-width: 12px; height: 12px; padding: 0 3px; font-size: 8px; line-height: 12px; box-shadow: 0 0 0 1px var(--taskbar-bg-solid); }
 .tb-divider { width: 1px; height: 24px; background: var(--divider); margin: 0 var(--space-4); flex: none; }
 

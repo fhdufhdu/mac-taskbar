@@ -20,7 +20,6 @@ struct WindowListFlyoutView: View {
             ForEach(model.windows) { window in
                 WindowRow(model: model, window: window, isSelected: model.isSelected(window))
             }
-            if model.hasHint { hint }
         }
         .padding(DesignTokens.space4)
         .frame(width: Self.width)
@@ -32,26 +31,6 @@ struct WindowListFlyoutView: View {
         .flyoutKeys(model: model, previous: .upArrow, next: .downArrow)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(model.appName) 창 목록")
-    }
-
-    private var hint: some View {
-        VStack(alignment: .leading, spacing: DesignTokens.space4) {
-            Rectangle()
-                .fill(Theme.swiftUIColor(DesignTokens.divider))
-                .frame(height: 1)
-            Text("창 미리보기를 보려면 화면 기록 권한을 허용하세요.")
-                .font(.system(size: TaskbarMetrics.captionFontSize))
-                .foregroundStyle(Theme.swiftUIColor(DesignTokens.textSecondary))
-                .fixedSize(horizontal: false, vertical: true)
-            Button("권한 설정 열기") { model.openPermissionSettings() }
-                .buttonStyle(.plain)
-                .font(.system(size: TaskbarMetrics.captionFontSize))
-                .foregroundStyle(Theme.swiftUIColor(DesignTokens.accent))
-                .padding(.vertical, 2)
-                .flyoutFocusRing(model.selection == .permissionHint, radius: DesignTokens.radiusSm)
-        }
-        .padding(.horizontal, DesignTokens.space12)
-        .padding(.vertical, DesignTokens.space8)
     }
 }
 

@@ -131,12 +131,12 @@ final class FlyoutController {
 
     // MARK: 호버 규칙
 
-    /// 포인터가 owner의 버튼 위에 올라왔을 때 부릅니다. 500ms 뒤에 `makeContent()`로 만든 플라이아웃을 엽니다.
+    /// 포인터가 owner의 버튼 위에 올라왔을 때 부릅니다. `delay`초 뒤에 `makeContent()`로 만든 플라이아웃을 엽니다.
     /// 같은 owner의 플라이아웃이 이미 열려 있으면 닫기 예약만 취소하고, 다른 owner의 플라이아웃이 열려 있으면 바로 닫습니다.
     /// 우클릭 메뉴가 열려 있으면 아무 일도 하지 않습니다. 메뉴는 Esc, 바깥 클릭, 항목 실행으로만 닫힙니다.
     func hoverBegan(
         owner: String, anchor: CGRect, barTop: CGFloat, on screen: NSScreen, kind: FlyoutKind = .tooltip,
-        makeContent: @escaping @MainActor () -> NSView
+        delay: TimeInterval = DesignTokens.Motion.hoverDelay, makeContent: @escaping @MainActor () -> NSView
     ) {
         guard presented?.kind != .menu else { return }
         closeTask?.cancel()
@@ -149,7 +149,7 @@ final class FlyoutController {
         openTask?.cancel()
         pendingOwner = owner
         openTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(DesignTokens.Motion.hoverDelay))
+            try? await Task.sleep(for: .seconds(delay))
             guard !Task.isCancelled, let self else { return }
             pendingOwner = nil
             show(content: makeContent(), anchor: anchor, barTop: barTop, on: screen, kind: kind, owner: owner)

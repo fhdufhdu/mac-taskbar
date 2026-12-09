@@ -37,6 +37,18 @@ struct SettingsView: View {
                     Text("작업표시줄이 가득 찼을 때").tag(SmallButtons.whenFull)
                     Text("항상").tag(SmallButtons.always)
                 }
+                LabeledContent("미리보기 표시 지연") {
+                    HStack(spacing: 4) {
+                        TextField("미리보기 표시 지연", value: $store.settings.previewDelayMs, format: .number)
+                            .labelsHidden()
+                            .multilineTextAlignment(.trailing)
+                            .frame(width: 64)
+                            .accessibilityLabel("미리보기 표시 지연")
+                        Text("ms")
+                            .foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
+                    }
+                }
                 Toggle("자기 화면에 있는 창만 표시", isOn: $store.settings.showOnlyOwnScreenWindows)
             }
             Section("권한") {
@@ -49,7 +61,6 @@ struct SettingsView: View {
                 Text("허용한 뒤에는 앱을 다시 실행해야 적용될 수 있습니다.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
-                Toggle("미리보기 권한 안내 숨기기", isOn: $store.settings.hideScreenRecordingHint)
             }
             Section("일반") {
                 Toggle("로그인 시 실행", isOn: Binding(

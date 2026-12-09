@@ -17,7 +17,17 @@ public struct TaskbarSettings: Codable, Equatable, Sendable {
     public var alignment: Alignment
     public var showLabels: Bool
     public var smallButtons: SmallButtons
-    public var hideScreenRecordingHint: Bool
+    /// 미리보기를 열기까지 포인터를 올려 두는 시간(밀리초)이다. `previewDelayRange` 안으로 맞춘다.
+    public var previewDelayMs: Int {
+        didSet { previewDelayMs = Self.clampedDelay(previewDelayMs) }
+    }
+
+    public static let previewDelayRange = 0...2000
+    public static let defaultPreviewDelayMs = 500
+
+    private static func clampedDelay(_ value: Int) -> Int {
+        min(max(value, previewDelayRange.lowerBound), previewDelayRange.upperBound)
+    }
 
     public init(
         hideDock: Bool = false,
@@ -25,14 +35,14 @@ public struct TaskbarSettings: Codable, Equatable, Sendable {
         alignment: Alignment = .leading,
         showLabels: Bool = true,
         smallButtons: SmallButtons = .never,
-        hideScreenRecordingHint: Bool = false
+        previewDelayMs: Int = TaskbarSettings.defaultPreviewDelayMs
     ) {
         self.hideDock = hideDock
         self.showOnlyOwnScreenWindows = showOnlyOwnScreenWindows
         self.alignment = alignment
         self.showLabels = showLabels
         self.smallButtons = smallButtons
-        self.hideScreenRecordingHint = hideScreenRecordingHint
+        self.previewDelayMs = Self.clampedDelay(previewDelayMs)
     }
 
     public init(from decoder: any Decoder) throws {
@@ -44,7 +54,7 @@ public struct TaskbarSettings: Codable, Equatable, Sendable {
         alignment = try container.decodeIfPresent(Alignment.self, forKey: .alignment) ?? defaults.alignment
         showLabels = try container.decodeIfPresent(Bool.self, forKey: .showLabels) ?? defaults.showLabels
         smallButtons = try container.decodeIfPresent(SmallButtons.self, forKey: .smallButtons) ?? defaults.smallButtons
-        hideScreenRecordingHint = try container.decodeIfPresent(Bool.self, forKey: .hideScreenRecordingHint)
-            ?? defaults.hideScreenRecordingHint
+        previewDelayMs = Self.clampedDelay(
+            try container.decodeIfPresent(Int.self, forKey: .previewDelayMs) ?? defaults.previewDelayMs)
     }
 }

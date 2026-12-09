@@ -29,7 +29,8 @@ final class ScreenModel {
     var dropIndex: Int? {
         guard let drag, let layout else { return nil }
         return PinList.dropIndex(
-            dragX: drag.pointerX, buttonFrames: layout.buttonFrames, pinnedCount: items.filter(\.isPinned).count)
+            dragX: drag.pointerX, buttonFrames: layout.buttonFrames, pinnedCount: items.filter(\.isPinned).count,
+            pinDividerX: layout.pinDividerX, trashDividerX: layout.dividerX)
     }
 
     func dragChanged(id: String, translationX: CGFloat, pointerX: CGFloat) {
@@ -65,10 +66,13 @@ final class ScreenModel {
         guard let target = dropIndex else { return frames }
         var order = Array(items.indices).filter { $0 != from }
         order.insert(from, at: min(target > from ? target - 1 : target, order.count))
+        let pinnedCount = items.filter(\.isPinned).count
         var x = minX
-        for index in order {
+        for (slot, index) in order.enumerated() {
             if index != from { frames[index].origin.x = x }
-            x += layout.buttonFrames[index].width + TaskbarLayout.buttonGap
+            // 구분선 자리는 끄는 동안에도 그대로 두므로, 고정 칸 수만큼 지난 뒤의 간격이 구분선 폭입니다.
+            let hasDivider = layout.pinDividerX != nil && slot == pinnedCount - 1
+            x += layout.buttonFrames[index].width + (hasDivider ? TaskbarLayout.dividerSpan : TaskbarLayout.buttonGap)
         }
         return frames
     }
@@ -254,10 +258,12 @@ struct TaskbarView: View {
                         .onDisappear { model.dragCancelled(id: item.id) }
                         .animation(isDragged ? nil : reorderAnimation, value: frame.minX)
                 }
-                Rectangle()
-                    .fill(Theme.swiftUIColor(DesignTokens.divider))
-                    .frame(width: TaskbarMetrics.dividerWidth, height: TaskbarMetrics.dividerHeight)
-                    .offset(x: layout.dividerX, y: (layout.barHeight - TaskbarMetrics.dividerHeight) / 2)
+                if let pinDividerX = layout.pinDividerX {
+                    divider(x: pinDividerX, barHeight: layout.barHeight)
+                }
+                if !model.items.isEmpty {
+                    divider(x: layout.dividerX, barHeight: layout.barHeight)
+                }
                 TrashButtonView(
                     frame: layout.trashFrame, isFocused: model.isFocused(ScreenModel.trashOwner), sizeClass: layout.sizeClass,
                     onHoverChange: tooltipHover(owner: ScreenModel.trashOwner, frame: layout.trashFrame, barHeight: layout.barHeight) {
@@ -278,18 +284,26 @@ struct TaskbarView: View {
 
     static let barSpace = "taskbar-bar"
 
+    /// 읽어 주지 않는 장식 구분선입니다.
+    private func divider(x: CGFloat, barHeight: CGFloat) -> some View {
+        Rectangle()
+            .fill(Theme.swiftUIColor(DesignTokens.divider))
+            .frame(width: TaskbarMetrics.dividerWidth, height: TaskbarMetrics.dividerHeight)
+            .offset(x: x, y: (barHeight - TaskbarMetrics.dividerHeight) / 2)
+            .accessibilityHidden(true)
+    }
+
     private var reorderAnimation: Animation? {
         Theme.reduceMotion ? nil : .timingCurve(0.1, 0.9, 0.2, 1, duration: DesignTokens.Motion.reorder)
     }
 
-    /// 실행 중인 앱은 창이 둘 이상이거나(레이블을 숨기면 하나여도) 포인터를 올릴 때 창 플라이아웃을, 실행 중이 아닌 핀은 이름표를 엽니다.
+    /// 창이 있는 실행 중인 앱은 포인터를 올릴 때 창 플라이아웃을, 창이 없는 앱과 실행 중이 아닌 핀은 이름표를 엽니다.
     private func hoverHandler(for item: TaskbarItem, frame: CGRect, barHeight: CGFloat) -> (Bool) -> Void {
-        guard item.isRunning else {
+        guard item.isRunning, !item.windows.isEmpty else {
             return tooltipHover(owner: item.id, frame: frame, barHeight: barHeight) { item.name }
         }
-        let opensPreview = item.windows.count >= 2 || (item.windows.count == 1 && !store.settings.settings.showLabels)
-        guard opensPreview else { return { _ in } }
-        return hover(owner: item.id, frame: frame, barHeight: barHeight, kind: .preview) { screen in
+        let delay = Double(store.settings.settings.previewDelayMs) / 1000
+        return hover(owner: item.id, frame: frame, barHeight: barHeight, kind: .preview, delay: delay) { screen in
             WindowsFlyout.makeContent(for: item, store: store, screen: screen, keyboard: false)
         }
     }
@@ -305,6 +319,7 @@ struct TaskbarView: View {
     /// 버튼 위에 포인터가 올라오거나 떠날 때 플라이아웃 열기·닫기를 알리는 함수를 만듭니다.
     private func hover(
         owner: String, frame: CGRect, barHeight: CGFloat, kind: FlyoutKind,
+        delay: TimeInterval = DesignTokens.Motion.hoverDelay,
         content: @escaping @MainActor (NSScreen) -> NSView
     ) -> (Bool) -> Void {
         return { isInside in
@@ -315,7 +330,7 @@ struct TaskbarView: View {
             }
             guard let place = placement(frame: frame, barHeight: barHeight) else { return }
             FlyoutController.shared.hoverBegan(
-                owner: owner, anchor: place.anchor, barTop: place.barTop, on: place.screen, kind: kind
+                owner: owner, anchor: place.anchor, barTop: place.barTop, on: place.screen, kind: kind, delay: delay
             ) { content(place.screen) }
         }
     }

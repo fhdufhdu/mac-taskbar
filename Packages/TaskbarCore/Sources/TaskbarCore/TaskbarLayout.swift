@@ -17,12 +17,18 @@ public struct LayoutInput: Sendable {
     public var labelWidths: [CGFloat?]
     public var settings: TaskbarSettings
     public var previousSizeClass: SizeClass
+    /// 앞쪽 `pinnedCount`개 버튼이 고정 앱이다. 버튼 수보다 크면 전부 고정으로 본다.
+    public var pinnedCount: Int
 
-    public init(barWidth: CGFloat, labelWidths: [CGFloat?], settings: TaskbarSettings, previousSizeClass: SizeClass) {
+    public init(
+        barWidth: CGFloat, labelWidths: [CGFloat?], settings: TaskbarSettings, previousSizeClass: SizeClass,
+        pinnedCount: Int = 0
+    ) {
         self.barWidth = barWidth
         self.labelWidths = labelWidths
         self.settings = settings
         self.previousSizeClass = previousSizeClass
+        self.pinnedCount = pinnedCount
     }
 }
 
@@ -33,8 +39,12 @@ public struct LayoutResult: Sendable, Equatable {
     public var labelMode: LabelMode
     /// 입력 `labelWidths`와 같은 순서의 버튼 프레임이다.
     public var buttonFrames: [CGRect]
+    /// 마지막 앱 버튼 바로 뒤에 놓인다.
     public var trashFrame: CGRect
+    /// 휴지통 앞 구분선 x다. 앱이 하나도 없으면 그리지 않는다.
     public var dividerX: CGFloat
+    /// 고정·비고정 구분선 x다. 고정과 비고정 버튼이 모두 있을 때만 값이 있다.
+    public var pinDividerX: CGFloat?
     public var barHeight: CGFloat
 }
 
@@ -61,25 +71,30 @@ public enum TaskbarLayout {
     /// 버튼 사이 간격입니다.
     public static let buttonGap = DesignTokens.space2
 
-    private struct Geometry {
-        let trashMinX: CGFloat
-        let dividerX: CGFloat
-        let appEnd: CGFloat
-        let available: CGFloat
+    /// 구분선 한 개가 차지하는 폭이다(양옆 `space4` 포함).
+    public static let dividerSpan = DesignTokens.space4 + dividerWidth + DesignTokens.space4
+
+    /// 고정 버튼 수를 버튼 수 안으로 맞춘 값이다.
+    private static func pinned(_ input: LayoutInput) -> Int {
+        min(max(input.pinnedCount, 0), input.labelWidths.count)
     }
 
-    private static func geometry(barWidth: CGFloat, metrics: Metrics) -> Geometry {
-        let trashMinX = barWidth - DesignTokens.space12 - metrics.minWidth
-        let dividerX = trashMinX - DesignTokens.space4 - dividerWidth
-        let appEnd = dividerX - DesignTokens.space4
-        return Geometry(
-            trashMinX: trashMinX, dividerX: dividerX, appEnd: appEnd, available: appEnd - DesignTokens.space12)
+    private static func hasPinDivider(count: Int, pinned: Int) -> Bool {
+        pinned > 0 && pinned < count
+    }
+
+    /// 앱 버튼 묶음(버튼, 간격, 고정 구분선)이 쓸 수 있는 최대 폭이다. 휴지통과 그 앞 구분선, 좌우 여백을 뺀다.
+    private static func appAreaWidth(barWidth: CGFloat, metrics: Metrics) -> CGFloat {
+        barWidth - 2 * DesignTokens.space12 - dividerSpan - metrics.minWidth
     }
 
     public static func layout(_ input: LayoutInput) -> LayoutResult {
         let settings = input.settings
         let regular = Metrics.regular
         let showLabels = settings.showLabels
+        let count = input.labelWidths.count
+        let pinnedCount = pinned(input)
+        let pinDivider = hasPinDivider(count: count, pinned: pinnedCount)
 
         let sizeClass: SizeClass
         switch settings.smallButtons {
@@ -88,40 +103,39 @@ public enum TaskbarLayout {
         case .always:
             sizeClass = .compact
         case .whenFull:
-            let fullWidth = totalWidth(fullWidths(input.labelWidths, showLabels: showLabels, metrics: regular))
-            let available = geometry(barWidth: input.barWidth, metrics: regular).available
+            let fullWidth = totalWidth(
+                fullWidths(input.labelWidths, showLabels: showLabels, metrics: regular), pinDivider: pinDivider)
+            let available = appAreaWidth(barWidth: input.barWidth, metrics: regular)
             let margin = input.previousSizeClass == .compact ? regular.minWidth : 0
             sizeClass = fullWidth + margin <= available ? .regular : .compact
         }
 
         let metrics = sizeClass == .regular ? Metrics.regular : Metrics.compact
-        let area = geometry(barWidth: input.barWidth, metrics: metrics)
-        let trashMinX = area.trashMinX
-        let dividerX = area.dividerX
-        let appEnd = area.appEnd
-        let available = area.available
+        let available = appAreaWidth(barWidth: input.barWidth, metrics: metrics)
 
         let full = fullWidths(input.labelWidths, showLabels: showLabels, metrics: metrics)
-        let gaps = gapWidth(count: full.count)
+        let spacing = spacingWidth(count: count, pinDivider: pinDivider)
         var widths = full
         var labelMode: LabelMode = showLabels ? .full : .hidden
 
-        if showLabels, full.reduce(0, +) + gaps > available {
-            let allMin = metrics.minWidth * CGFloat(full.count) + gaps
+        if showLabels, full.reduce(0, +) + spacing > available {
+            let allMin = metrics.minWidth * CGFloat(full.count) + spacing
             if allMin > available {
                 widths = full.map { _ in metrics.minWidth }
                 labelMode = .hidden
             } else {
-                widths = truncate(full, floor: metrics.minWidth, target: available - gaps)
+                widths = truncate(full, floor: metrics.minWidth, target: available - spacing)
                 labelMode = .truncated
             }
         }
 
-        let bundleWidth = totalWidth(widths)
+        // 휴지통까지 포함한 묶음 폭이다. 앱이 없으면 휴지통만 있다.
+        let appsWidth = totalWidth(widths, pinDivider: pinDivider)
+        let bundleWidth = count == 0 ? metrics.minWidth : appsWidth + dividerSpan + metrics.minWidth
         var startX = DesignTokens.space12
         if settings.alignment == .center {
             startX = input.barWidth / 2 - bundleWidth / 2
-            let excess = startX + bundleWidth - appEnd
+            let excess = startX + bundleWidth - (input.barWidth - DesignTokens.space12)
             if excess > 0 { startX -= excess }
             startX = max(startX, DesignTokens.space12)
         }
@@ -129,17 +143,27 @@ public enum TaskbarLayout {
         let y = (metrics.barHeight - metrics.buttonHeight) / 2
         var x = startX
         var frames: [CGRect] = []
-        for width in widths {
+        var pinDividerX: CGFloat?
+        for (index, width) in widths.enumerated() {
             frames.append(CGRect(x: x, y: y, width: width, height: metrics.buttonHeight))
-            x += width + buttonGap
+            x += width
+            if pinDivider, index == pinnedCount - 1 {
+                pinDividerX = x + DesignTokens.space4
+                x += dividerSpan
+            } else {
+                x += buttonGap
+            }
         }
+        // 마지막 버튼 뒤의 `buttonGap`은 간격이 아니므로 빼고 구분선 폭을 더한다.
+        let trashMinX = count == 0 ? startX : x - buttonGap + dividerSpan
 
         return LayoutResult(
             sizeClass: sizeClass,
             labelMode: labelMode,
             buttonFrames: frames,
             trashFrame: CGRect(x: trashMinX, y: y, width: metrics.minWidth, height: metrics.buttonHeight),
-            dividerX: dividerX,
+            dividerX: trashMinX - DesignTokens.space4 - dividerWidth,
+            pinDividerX: pinDividerX,
             barHeight: metrics.barHeight)
     }
 
@@ -151,12 +175,14 @@ public enum TaskbarLayout {
         }
     }
 
-    private static func gapWidth(count: Int) -> CGFloat {
-        count > 1 ? buttonGap * CGFloat(count - 1) : 0
+    /// 버튼 사이 간격의 합이다. 고정·비고정 사이 간격은 구분선 폭으로 바뀐다.
+    private static func spacingWidth(count: Int, pinDivider: Bool) -> CGFloat {
+        let gaps = count > 1 ? buttonGap * CGFloat(count - 1) : 0
+        return pinDivider ? gaps + dividerSpan - buttonGap : gaps
     }
 
-    private static func totalWidth(_ widths: [CGFloat]) -> CGFloat {
-        widths.reduce(0, +) + gapWidth(count: widths.count)
+    private static func totalWidth(_ widths: [CGFloat], pinDivider: Bool) -> CGFloat {
+        widths.reduce(0, +) + spacingWidth(count: widths.count, pinDivider: pinDivider)
     }
 
     /// 최소 폭보다 넓은 버튼(레이블 버튼)만 같은 비율로 줄여 합이 `target`이 되게 한다.

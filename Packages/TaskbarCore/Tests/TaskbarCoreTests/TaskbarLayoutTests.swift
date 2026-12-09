@@ -7,9 +7,11 @@ private func input(
     barWidth: CGFloat = 1200,
     labels: [CGFloat?],
     settings: TaskbarSettings = TaskbarSettings(),
-    previous: SizeClass = .regular
+    previous: SizeClass = .regular,
+    pinned: Int = 0
 ) -> LayoutInput {
-    LayoutInput(barWidth: barWidth, labelWidths: labels, settings: settings, previousSizeClass: previous)
+    LayoutInput(
+        barWidth: barWidth, labelWidths: labels, settings: settings, previousSizeClass: previous, pinnedCount: pinned)
 }
 
 @Test func leadingStartsAtMargin() {
@@ -24,13 +26,45 @@ private func input(
     #expect(result.buttonFrames[2].minX == 240)  // 126 + 112 + 2
 }
 
-@Test func trashAtTrailingEdge() {
+@Test func trashFollowsLastButton() {
     let result = TaskbarLayout.layout(input(labels: [60]))
-    #expect(result.trashFrame.maxX == 1188)  // 1200 - 12
-    #expect(result.trashFrame.width == 44)
-    #expect(result.trashFrame.height == 40)
-    #expect(result.trashFrame.minY == 4)  // (48 - 40) / 2
-    #expect(result.dividerX == 1139)  // 1144 - 4 - 1
+    // 버튼 12 ~ 124, 구분선 x = 124 + 4, 휴지통 시작 = 124 + 4 + 1 + 4
+    #expect(result.dividerX == 128)
+    #expect(result.trashFrame == CGRect(x: 133, y: 4, width: 44, height: 40))
+    #expect(result.pinDividerX == nil)
+}
+
+@Test func pinDividerBetweenPinnedAndUnpinned() {
+    let result = TaskbarLayout.layout(input(labels: [nil, nil, nil, nil], pinned: 2))
+    #expect(result.buttonFrames.map(\.minX) == [12, 58, 111, 157])  // 둘째 버튼 끝 102 + 4 + 1 + 4 = 111
+    #expect(result.pinDividerX == 106)  // 102 + 4
+    #expect(result.dividerX == 205)  // 넷째 버튼 끝 201 + 4
+    #expect(result.trashFrame.minX == 210)
+}
+
+@Test func noPinDividerWhenAllPinnedOrNonePinned() {
+    #expect(TaskbarLayout.layout(input(labels: [nil, nil], pinned: 2)).pinDividerX == nil)
+    #expect(TaskbarLayout.layout(input(labels: [nil, nil], pinned: 0)).pinDividerX == nil)
+}
+
+@Test func pinnedCountBeyondCountIsTreatedAsAllPinned() {
+    #expect(TaskbarLayout.layout(input(labels: [nil, nil], pinned: 5)).pinDividerX == nil)
+}
+
+@Test func emptyListShowsOnlyTrash() {
+    let leading = TaskbarLayout.layout(input(labels: []))
+    #expect(leading.trashFrame.minX == 12)
+    #expect(leading.pinDividerX == nil)
+    let center = TaskbarLayout.layout(input(labels: [], settings: TaskbarSettings(alignment: .center)))
+    #expect(center.trashFrame.minX == 578)  // 600 - 44 / 2
+}
+
+@Test func trashSizeFollowsSizeClass() {
+    let result = TaskbarLayout.layout(
+        input(labels: [60], settings: TaskbarSettings(smallButtons: .always)))
+    #expect(result.trashFrame.width == 32)
+    #expect(result.trashFrame.height == 28)
+    #expect(result.trashFrame.minY == 2)
 }
 
 @Test func labelHiddenSetting() {
@@ -59,8 +93,6 @@ private func input(
     #expect(result.buttonFrames[0] == CGRect(x: 12, y: 2, width: 32, height: 28))
     // 너비 = 8*2 + 16 + 8 + 60 = 100
     #expect(result.buttonFrames[1].width == 100)
-    #expect(result.trashFrame.width == 32)
-    #expect(result.trashFrame.maxX == 1188)
 }
 
 @Test func whenFullSwitchesToCompact() {
@@ -112,6 +144,7 @@ private func input(
     #expect(result.buttonFrames.allSatisfy { $0.width < 112 })
     let total = result.buttonFrames.last!.maxX - result.buttonFrames.first!.minX
     #expect(abs(total - 1123) < 0.001)  // 앱 영역을 정확히 채움
+    #expect(abs(result.trashFrame.maxX - 1188) < 0.001)  // 휴지통 오른쪽 끝이 막대 폭 - 12
     #expect(abs(result.buttonFrames[0].width - (1123 - 22) / 12) < 0.001)  // 같은 비율이므로 동일 너비
 }
 
@@ -144,24 +177,29 @@ private func input(
     #expect(result.buttonFrames.allSatisfy { $0.width == 32 })
 }
 
-@Test func centerAlignment() {
+@Test func centerAlignmentIncludesTrash() {
     let result = TaskbarLayout.layout(
         input(labels: [60, 60, 60], settings: TaskbarSettings(alignment: .center)))
-    // 묶음 폭 = 3 * 112 + 4 = 340, 시작 = 600 - 170 = 430
-    #expect(result.buttonFrames[0].minX == 430)
-    let bundle = result.buttonFrames.last!.maxX + result.buttonFrames.first!.minX
-    #expect(bundle / 2 == 600)
+    // 묶음 폭 = 버튼 3 * 112 + 4 + 구분선 9 + 휴지통 44 = 393, 시작 = 600 - 196.5
+    #expect(result.buttonFrames[0].minX == 403.5)
+    #expect((result.buttonFrames[0].minX + result.trashFrame.maxX) / 2 == 600)
 }
 
-@Test func centerShiftsLeftWhenCrowded() {
-    // 묶음 폭 = 9 * 112 + 16 = 1024, 가운데 시작 = 600 - 512 = 88, 오른쪽 끝 = 1112 < 1139 이므로 이동 없음
-    // 좁은 바(너비 800): 묶음 폭 = 6 * 112 + 10 = 682, 가운데 시작 = 400 - 341 = 59, 끝 = 741
-    // 구분선 dividerX = 800 - 12 - 44 - 4 - 1 = 739, 한계 = 735, 초과 6 → 시작 53
+@Test func centerAlignmentWithPinDivider() {
     let result = TaskbarLayout.layout(
-        input(barWidth: 800, labels: Array(repeating: 60, count: 6), settings: TaskbarSettings(alignment: .center)))
-    #expect(result.dividerX == 739)
-    #expect(result.buttonFrames.last!.maxX == 735)
-    #expect(result.buttonFrames[0].minX == 53)
+        input(labels: [nil, nil, nil], settings: TaskbarSettings(alignment: .center), pinned: 1))
+    // 묶음 폭 = 3 * 44 + 2 + 9 + 9 + 44 = 196 (간격 하나가 구분선으로 바뀜), 시작 = 600 - 98
+    #expect(result.buttonFrames[0].minX == 502)
+    #expect((result.buttonFrames[0].minX + result.trashFrame.maxX) / 2 == 600)
+}
+
+@Test func pinDividerSpaceCountsTowardOverflow() {
+    // 앱 영역(고정 구분선 포함) = 1200 - 24 - 휴지통 구분선 9 - 휴지통 44 = 1123
+    let result = TaskbarLayout.layout(input(labels: Array(repeating: 60, count: 12), pinned: 5))
+    #expect(result.labelMode == .truncated)
+    let total = result.buttonFrames.last!.maxX - result.buttonFrames.first!.minX
+    #expect(abs(total - 1123) < 0.001)
+    #expect(abs(result.trashFrame.maxX - 1188) < 0.001)
 }
 
 @Test func centerNeverLeftOfMargin() {
@@ -183,4 +221,11 @@ private func input(
         input(labels: Array(repeating: 60, count: 40), settings: TaskbarSettings(alignment: .center)))
     #expect(result.labelMode == .hidden)
     #expect(result.buttonFrames[0].minX == 12)
+}
+
+@Test func overflowStartsAtMarginWhenCentered() {
+    let result = TaskbarLayout.layout(
+        input(labels: Array(repeating: 60, count: 40), settings: TaskbarSettings(alignment: .center), pinned: 3))
+    #expect(result.buttonFrames[0].minX == 12)
+    #expect(result.pinDividerX != nil)
 }

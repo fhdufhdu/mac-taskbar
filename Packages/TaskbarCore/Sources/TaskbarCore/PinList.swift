@@ -63,13 +63,19 @@ public struct PinList: Codable, Equatable, Sendable {
         move(id, to: min(max(from + offset, 0), bundleIDs.count - 1))
     }
 
-    /// 끌고 있는 x(막대 안 좌표)가 고정 영역(첫 버튼 왼쪽 끝 ~ 마지막 고정 버튼 오른쪽 끝 + 버튼 하나) 안이면
-    /// 삽입 인덱스(x보다 가운데가 왼쪽에 있는 고정 버튼의 수)를, 밖이면 nil을 돌려줍니다.
-    public static func dropIndex(dragX: CGFloat, buttonFrames: [CGRect], pinnedCount: Int) -> Int? {
+    /// 끌고 있는 x(막대 안 좌표)가 고정 영역 안이면 삽입 인덱스(x보다 가운데가 왼쪽에 있는 고정 버튼의 수)를, 밖이면 nil을 돌려줍니다.
+    /// 고정 영역은 첫 버튼 왼쪽 끝에서 고정·비고정 구분선(`pinDividerX`, 구분선 오른쪽 끝 포함)까지입니다.
+    /// 구분선이 없으면 마지막 고정 버튼 오른쪽 끝 + 버튼 하나까지입니다. 휴지통 구분선(`trashDividerX`) 오른쪽은 영역이 아닙니다.
+    public static func dropIndex(
+        dragX: CGFloat, buttonFrames: [CGRect], pinnedCount: Int,
+        pinDividerX: CGFloat? = nil, trashDividerX: CGFloat? = nil
+    ) -> Int? {
         guard let first = buttonFrames.first else { return nil }
         let pinned = buttonFrames.prefix(pinnedCount)
         let lastPinned = pinned.last ?? first
-        let areaEnd = pinned.isEmpty ? first.maxX : lastPinned.maxX + lastPinned.width
+        var areaEnd = pinned.isEmpty ? first.maxX : lastPinned.maxX + lastPinned.width
+        if let pinDividerX { areaEnd = pinDividerX + 1 }
+        if let trashDividerX { areaEnd = min(areaEnd, trashDividerX) }
         guard dragX >= first.minX, dragX <= areaEnd else { return nil }
         return pinned.filter { $0.midX < dragX }.count
     }

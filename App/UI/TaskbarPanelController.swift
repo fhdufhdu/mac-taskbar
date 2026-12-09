@@ -231,7 +231,8 @@ final class TaskbarPanelController {
                 barWidth: screen.frame.width,
                 labelWidths: items.map(labelWidth),
                 settings: store.settings.settings,
-                previousSizeClass: sizeClasses[id] ?? .regular))
+                previousSizeClass: sizeClasses[id] ?? .regular,
+                pinnedCount: items.filter(\.isPinned).count))
             sizeClasses[id] = result.sizeClass
             model.apply(items: items, layout: result)
             let frame = NSRect(x: screen.frame.minX, y: screen.frame.minY, width: screen.frame.width,

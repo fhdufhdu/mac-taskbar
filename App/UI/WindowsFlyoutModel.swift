@@ -9,7 +9,6 @@ private let logger = Logger(subsystem: "app.taskbar.Taskbar", category: "windows
 /// 키보드로 고른 항목입니다.
 enum FlyoutSelection: Equatable {
     case window(String)
-    case permissionHint
 }
 
 /// 창 미리보기와 창 목록 플라이아웃이 함께 쓰는 상태입니다. 열려 있는 동안 1초마다 창 목록과 썸네일을 새로 읽습니다.
@@ -17,8 +16,6 @@ enum FlyoutSelection: Equatable {
 final class WindowsFlyoutModel {
     let appName: String
     let icon: NSImage
-    /// 목록 아래에 "권한 설정 열기"를 선택 항목으로 두면 true입니다.
-    let hasHint: Bool
     private(set) var windows: [WindowInfo]
     private(set) var thumbnails: [String: CGImage] = [:]
     private(set) var thumbSize: CGSize
@@ -36,7 +33,7 @@ final class WindowsFlyoutModel {
 
     init(
         appName: String, icon: NSImage, owner: String, screen: NSScreen, source: @escaping @MainActor () -> [WindowInfo],
-        capturesThumbnails: Bool, hasHint: Bool, keyboard: Bool
+        capturesThumbnails: Bool, keyboard: Bool
     ) {
         self.appName = appName
         self.icon = icon
@@ -44,7 +41,6 @@ final class WindowsFlyoutModel {
         self.screen = screen
         self.source = source
         self.capturesThumbnails = capturesThumbnails
-        self.hasHint = hasHint
         let initial = source()
         windows = initial
         thumbSize = WindowsFlyout.thumbSize(count: initial.count, on: screen)
@@ -105,7 +101,7 @@ final class WindowsFlyoutModel {
     }
 
     private var selectableItems: [FlyoutSelection] {
-        windows.map { .window($0.id) } + (hasHint ? [.permissionHint] : [])
+        windows.map { .window($0.id) }
     }
 
     func moveSelection(by delta: Int) {
@@ -123,7 +119,6 @@ final class WindowsFlyoutModel {
     func activateSelected() {
         switch selection {
         case .window(let id): windows.first { $0.id == id }.map(activate)
-        case .permissionHint: openPermissionSettings()
         case nil: break
         }
     }
@@ -136,11 +131,6 @@ final class WindowsFlyoutModel {
     /// 창을 앞으로 가져오고(최소화돼 있으면 복원) 플라이아웃을 닫습니다.
     func activate(_ window: WindowInfo) {
         window.isMinimized ? AppActions.restore(window) : AppActions.raise(window)
-        FlyoutController.shared.close(owner: owner)
-    }
-
-    func openPermissionSettings() {
-        ScreenRecordingPermission.openSettings()
         FlyoutController.shared.close(owner: owner)
     }
 
@@ -181,11 +171,10 @@ final class FlyoutHostingView<Content: View>: NSHostingView<Content>, FlyoutDism
 enum WindowsFlyout {
     static func makeContent(for item: TaskbarItem, store: TaskbarStore, screen: NSScreen, keyboard: Bool) -> NSView {
         let granted = ScreenRecordingPermission.isGranted
-        let showsHint = !granted && !store.settings.settings.hideScreenRecordingHint
         let model = WindowsFlyoutModel(
             appName: item.name, icon: store.icon(for: item), owner: item.id, screen: screen,
             source: { store.windowInfos(for: item, on: screen) },
-            capturesThumbnails: granted, hasHint: showsHint, keyboard: keyboard)
+            capturesThumbnails: granted, keyboard: keyboard)
         let view: NSView
         if granted {
             view = host(ThumbnailFlyoutView(model: model), model: model)
