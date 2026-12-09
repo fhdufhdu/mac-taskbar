@@ -31,4 +31,9 @@ public enum DockAutohide {
     public static func shouldSaveOriginal(current: DockPrefsSnapshot, saved: DockPrefsSnapshot?) -> Bool {
         saved == nil && !isApplied(current)
     }
+
+    /// 저장된 원래 값이 없는데 현재 값이 숨김 상태이면 두 키를 지워 기본 상태로 되돌려야 한다.
+    public static func shouldClearHiddenValues(current: DockPrefsSnapshot, saved: DockPrefsSnapshot?) -> Bool {
+        saved == nil && isApplied(current)
+    }
 }

@@ -1,0 +1,114 @@
+import AppKit
+import SwiftUI
+import TaskbarCore
+
+/// 설정 창 본문이다. 설정 값은 `SettingsStore`에 곧바로 저장되어 작업표시줄에 반영된다.
+struct SettingsView: View {
+    @Bindable var store: SettingsStore
+    let restoreDock: () -> Void
+
+    @State private var accessibilityGranted = AccessibilityPermission.isGranted
+    @State private var screenRecordingGranted = ScreenRecordingPermission.isGranted
+    @State private var launchAtLogin = LaunchAtLogin.isEnabled
+
+    var body: some View {
+        Form {
+            Section("독") {
+                Toggle("독 숨기기", isOn: $store.settings.hideDock)
+                LabeledContent {
+                    Button("독 복원", action: restoreDock)
+                } label: {
+                    Text("독이 사라진 채 남았을 때 누르세요.")
+                }
+            }
+            Section("작업표시줄") {
+                Picker("버튼 정렬", selection: $store.settings.alignment) {
+                    Text("왼쪽").tag(Alignment.leading)
+                    Text("가운데").tag(Alignment.center)
+                }
+                Toggle("창 제목 표시", isOn: $store.settings.showLabels)
+                Picker("작은 단추", selection: $store.settings.smallButtons) {
+                    Text("안 함").tag(SmallButtons.never)
+                    Text("작업표시줄이 가득 찼을 때").tag(SmallButtons.whenFull)
+                    Text("항상").tag(SmallButtons.always)
+                }
+                Toggle("자기 화면에 있는 창만 표시", isOn: $store.settings.showOnlyOwnScreenWindows)
+            }
+            Section("권한") {
+                permissionRow(title: "손쉬운 사용", granted: accessibilityGranted) {
+                    AccessibilityPermission.openSettings()
+                }
+                permissionRow(title: "화면 기록", granted: screenRecordingGranted) {
+                    ScreenRecordingPermission.openSettings()
+                }
+                Text("허용한 뒤에는 앱을 다시 실행해야 적용될 수 있습니다.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                Toggle("미리보기 권한 안내 숨기기", isOn: $store.settings.hideScreenRecordingHint)
+            }
+            Section("일반") {
+                Toggle("로그인 시 실행", isOn: Binding(
+                    get: { launchAtLogin },
+                    set: { _ in
+                        LaunchAtLogin.toggle()
+                        launchAtLogin = LaunchAtLogin.isEnabled
+                    }
+                ))
+            }
+        }
+        .formStyle(.grouped)
+        .frame(width: 460, height: 640)
+        .onAppear(perform: refresh)
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            refresh()
+        }
+    }
+
+    private func permissionRow(title: String, granted: Bool, open: @escaping () -> Void) -> some View {
+        LabeledContent {
+            HStack {
+                Text(granted ? "허용됨" : "허용 안 됨")
+                    .foregroundStyle(.secondary)
+                Button("열기", action: open)
+                    .accessibilityLabel("\(title) 권한 열기")
+            }
+        } label: {
+            Text(title)
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    private func refresh() {
+        accessibilityGranted = AccessibilityPermission.isGranted
+        screenRecordingGranted = ScreenRecordingPermission.isGranted
+        launchAtLogin = LaunchAtLogin.isEnabled
+    }
+}
+
+/// 설정 창을 하나만 만들어 보여준다.
+@MainActor
+final class SettingsWindowController {
+    private var window: NSWindow?
+    private let store: SettingsStore
+    private let restoreDock: () -> Void
+
+    init(store: SettingsStore, restoreDock: @escaping () -> Void) {
+        self.store = store
+        self.restoreDock = restoreDock
+    }
+
+    /// 창이 없으면 만들고, 있으면 앞으로 가져옵니다.
+    func show() {
+        if window == nil {
+            let hosting = NSHostingController(rootView: SettingsView(store: store, restoreDock: restoreDock))
+            let created = NSWindow(contentViewController: hosting)
+            created.title = "작업표시줄 설정"
+            created.styleMask = [.titled, .closable, .miniaturizable]
+            created.isReleasedWhenClosed = false
+            created.center()
+            window = created
+        }
+        NSApp.activate()
+        window?.makeKeyAndOrderFront(nil)
+    }
+}

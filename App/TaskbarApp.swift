@@ -2,7 +2,6 @@ import AppKit
 import ApplicationServices
 import Observation
 import OSLog
-import ServiceManagement
 import TaskbarCore
 
 /// 손쉬운 사용 권한 상태를 확인하고 요청한다.
@@ -14,6 +13,11 @@ enum AccessibilityPermission {
     static func request() {
         let key = "AXTrustedCheckOptionPrompt"
         _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
+    }
+
+    static func openSettings() {
+        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") else { return }
+        NSWorkspace.shared.open(url)
     }
 }
 
@@ -31,9 +35,16 @@ final class TaskbarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private lazy var windowAvoider = WindowAvoider(reservedScreens: { [weak self] in
         self?.reservedScreens() ?? []
     })
-    private let settingsItem = NSMenuItem(title: "설정…", action: nil, keyEquivalent: ",")
+    private lazy var settingsWindow = SettingsWindowController(store: store) { [weak self] in
+        guard let self else { return }
+        store.settings.hideDock = false
+        dockController.restore()
+    }
+    private let settingsItem = NSMenuItem(title: "설정…", action: #selector(openSettings), keyEquivalent: ",")
     private let accessibilityItem = NSMenuItem(
         title: "손쉬운 사용 권한 열기", action: #selector(openAccessibilitySettings), keyEquivalent: "")
+    private let screenRecordingItem = NSMenuItem(
+        title: "화면 기록 권한 열기", action: #selector(openScreenRecordingSettings), keyEquivalent: "")
     private let loginItem = NSMenuItem(
         title: "로그인 시 실행", action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
 
@@ -54,9 +65,10 @@ final class TaskbarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         let menu = NSMenu()
         menu.delegate = self
-        for entry in [accessibilityItem, loginItem] { entry.target = self }
+        for entry in [settingsItem, accessibilityItem, screenRecordingItem, loginItem] { entry.target = self }
         menu.addItem(settingsItem)
         menu.addItem(accessibilityItem)
+        menu.addItem(screenRecordingItem)
         menu.addItem(loginItem)
         menu.addItem(.separator())
         menu.addItem(withTitle: "종료", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -112,26 +124,28 @@ final class TaskbarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         accessibilityItem.isHidden = AccessibilityPermission.isGranted
-        loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        screenRecordingItem.isHidden = ScreenRecordingPermission.isGranted
+        loginItem.state = LaunchAtLogin.isEnabled ? .on : .off
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        screenRecordingItem.isHidden = ScreenRecordingPermission.isGranted
+        accessibilityItem.isHidden = AccessibilityPermission.isGranted
+    }
+
+    @objc private func openSettings() {
+        settingsWindow.show()
     }
 
     @objc private func openAccessibilitySettings() {
-        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
-            NSWorkspace.shared.open(url)
-        }
+        AccessibilityPermission.openSettings()
+    }
+
+    @objc private func openScreenRecordingSettings() {
+        ScreenRecordingPermission.openSettings()
     }
 
     @objc private func toggleLaunchAtLogin() {
-        let service = SMAppService.mainApp
-        do {
-            if service.status == .enabled {
-                try service.unregister()
-            } else {
-                try service.register()
-            }
-        } catch {
-            Self.logger.error("launch-at-login toggle failed: \(error.localizedDescription, privacy: .public)")
-            NSSound.beep()
-        }
+        if !LaunchAtLogin.toggle() { NSSound.beep() }
     }
 }

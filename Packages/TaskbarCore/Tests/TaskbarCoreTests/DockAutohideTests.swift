@@ -30,4 +30,11 @@ import Testing
         #expect(!DockAutohide.shouldSaveOriginal(current: user, saved: user))
         #expect(!DockAutohide.shouldSaveOriginal(current: applied, saved: nil))
     }
+
+    @Test func clearsHiddenValuesWhenNothingSaved() {
+        let user = DockPrefsSnapshot(autohide: false, autohideDelay: 0)
+        #expect(DockAutohide.shouldClearHiddenValues(current: DockAutohide.hiddenValues(), saved: nil))
+        #expect(!DockAutohide.shouldClearHiddenValues(current: DockAutohide.hiddenValues(), saved: user))
+        #expect(!DockAutohide.shouldClearHiddenValues(current: user, saved: nil))
+    }
 }
