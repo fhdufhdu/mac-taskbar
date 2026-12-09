@@ -2,6 +2,7 @@ import AppKit
 import ApplicationServices
 import OSLog
 import ServiceManagement
+import TaskbarCore
 
 /// 손쉬운 사용 권한 상태를 확인하고 요청한다.
 enum AccessibilityPermission {
@@ -23,6 +24,10 @@ final class TaskbarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let store = SettingsStore()
     private lazy var taskbarStore = TaskbarStore(settings: store)
     private lazy var panelController = TaskbarPanelController(store: taskbarStore)
+    private var reservations: [CGDirectDisplayID: CGFloat] = [:]
+    private lazy var windowAvoider = WindowAvoider(reservedScreens: { [weak self] in
+        self?.reservedScreens() ?? []
+    })
     private let settingsItem = NSMenuItem(title: "설정…", action: nil, keyEquivalent: ",")
     private let accessibilityItem = NSMenuItem(
         title: "손쉬운 사용 권한 열기", action: #selector(openAccessibilitySettings), keyEquivalent: "")
@@ -59,8 +64,22 @@ final class TaskbarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
             AccessibilityPermission.request()
         }
         taskbarStore.start()
+        panelController.onReservationChange = { [weak self] heights in
+            self?.reservations = heights
+            self?.windowAvoider.reevaluateAll()
+        }
         panelController.start()
+        windowAvoider.start()
         Self.logger.info("launch finished, status item installed")
+    }
+
+    /// 작업표시줄 패널이 있는 화면마다 지금의 프레임과 사용 가능 영역에 막대 높이를 더해 돌려줍니다.
+    private func reservedScreens() -> [ReservedScreen] {
+        NSScreen.screens.compactMap { screen in
+            guard let id = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value,
+                  let thickness = reservations[id] else { return nil }
+            return ReservedScreen(id: id, frame: screen.frame, visibleFrame: screen.visibleFrame, thickness: thickness)
+        }
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
