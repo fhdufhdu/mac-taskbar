@@ -1,0 +1,258 @@
+/* Taskbar 컴포넌트 참조 CSS. 모든 값은 tokens.css의 변수에서 옵니다. */
+
+.tb-stage {
+  font-family: var(--font-sans);
+  color: var(--text-primary);
+  background: var(--desktop);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-sizing: border-box;
+  word-break: keep-all;
+}
+.tb-stage * { box-sizing: border-box; }
+.tb-row { display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap; }
+.tb-note { font-size: 12px; line-height: 16px; color: var(--text-primary); }
+
+/* Taskbar */
+.tb-bar {
+  height: var(--taskbar-height);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-12);
+  background: var(--taskbar-bg);
+  -webkit-backdrop-filter: blur(var(--acrylic-blur)) saturate(1.25);
+  backdrop-filter: blur(var(--acrylic-blur)) saturate(1.25);
+  border-top: 1px solid var(--taskbar-stroke);
+}
+.tb-bar .tb-spacer { flex: 1; }
+.tb-bar.compact {
+  --taskbar-height: var(--taskbar-height-compact);
+  --button-height: var(--button-height-compact);
+  --button-min-width: var(--button-min-width-compact);
+  --button-padding-x: var(--button-padding-x-compact);
+  --icon-size: var(--icon-size-compact);
+}
+.tb-bar.compact .tb-icon { border-radius: 4px; font-size: 9px; }
+.tb-bar.compact .tb-ind { bottom: 1px; }
+.tb-bar.compact .tb-divider { height: 16px; }
+.tb-bar.compact .tb-badge { top: -4px; left: calc(100% - 5px); min-width: 12px; height: 12px; padding: 0 3px; font-size: 8px; line-height: 12px; box-shadow: 0 0 0 1px var(--taskbar-bg-solid); }
+.tb-divider { width: 1px; height: 24px; background: var(--divider); margin: 0 var(--space-4); flex: none; }
+
+/* TaskbarButton */
+.tb-btn {
+  position: relative;
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  height: var(--button-height);
+  min-width: var(--button-min-width);
+  max-width: var(--button-max-width);
+  padding: 0 var(--button-padding-x);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  border-radius: var(--radius-sm);
+  flex: 0 1 auto;
+  transition: background-color 83ms ease-out, border-color 83ms ease-out;
+}
+.tb-btn.icon-only { width: var(--button-min-width); justify-content: center; flex: none; }
+.tb-btn .tb-label {
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.tb-btn:hover, .tb-btn.is-hover { background: var(--button-hover); }
+.tb-btn.is-active { background: var(--button-active); border-color: var(--button-stroke); }
+.tb-btn.is-active:hover, .tb-btn.is-active.is-hover { background: var(--button-active-hover); }
+.tb-btn:active, .tb-btn.is-pressed { background: var(--button-pressed); }
+.tb-btn:active .tb-icon, .tb-btn.is-pressed .tb-icon { scale: 0.9; }
+.tb-btn:focus-visible, .tb-btn.is-focus {
+  outline: 2px solid var(--focus-outer);
+  outline-offset: 1px;
+  box-shadow: 0 0 0 1px var(--focus-inner);
+}
+
+.tb-icon-wrap { position: relative; flex: none; width: var(--icon-size); height: var(--icon-size); }
+.tb-icon {
+  width: var(--icon-size);
+  height: var(--icon-size);
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  transition: scale 83ms ease-out;
+}
+.tb-icon.small { width: var(--icon-size-small); height: var(--icon-size-small); border-radius: 4px; font-size: 9px; }
+.tb-icon.s1 { background: var(--sample-1); }
+.tb-icon.s2 { background: var(--sample-2); }
+.tb-icon.s3 { background: var(--sample-3); }
+.tb-icon.s4 { background: var(--sample-4); }
+.tb-icon.s5 { background: var(--sample-5); }
+.tb-glyph { width: var(--icon-size); height: var(--icon-size); color: var(--text-primary); }
+.tb-glyph.small { width: var(--icon-size-small); height: var(--icon-size-small); }
+
+/* 표시 막대 */
+.tb-ind {
+  position: absolute;
+  left: 50%;
+  bottom: var(--space-2);
+  translate: -50% 0;
+  width: var(--indicator-width-rest);
+  height: var(--indicator-height);
+  border-radius: var(--radius-full);
+  background: var(--indicator-rest);
+  transition: width 167ms ease-out, background-color 167ms ease-out;
+}
+.tb-btn.is-active .tb-ind { width: var(--indicator-width-active); background: var(--accent); }
+
+/* Badge */
+.tb-badge {
+  position: absolute;
+  top: -5px;
+  left: calc(100% - 9px);
+  min-width: var(--badge-size);
+  height: var(--badge-size);
+  padding: 0 4px;
+  border-radius: var(--radius-full);
+  background: var(--badge-bg);
+  color: var(--badge-fg);
+  font-size: 10px;
+  line-height: 16px;
+  font-weight: 700;
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--taskbar-bg-solid);
+}
+.tb-badge.dot { min-width: 8px; width: 8px; height: 8px; padding: 0; top: -2px; left: calc(100% - 6px); }
+
+/* Flyout 공통 */
+.tb-flyout {
+  background: var(--flyout-bg);
+  -webkit-backdrop-filter: blur(var(--acrylic-blur)) saturate(1.25);
+  backdrop-filter: blur(var(--acrylic-blur)) saturate(1.25);
+  border: 1px solid var(--flyout-stroke);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-flyout);
+  color: var(--text-primary);
+}
+
+/* ThumbnailFlyout */
+.tb-thumbs { display: flex; gap: var(--space-8); padding: var(--space-8); }
+.tb-card {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  width: calc(var(--thumb-width) + 2 * var(--space-4));
+  padding: var(--space-4);
+  border-radius: var(--radius-sm);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.tb-card:hover, .tb-card.is-hover { background: var(--item-hover); }
+.tb-card:focus-visible, .tb-card.is-focus {
+  outline: 2px solid var(--focus-outer);
+  outline-offset: 1px;
+  box-shadow: 0 0 0 1px var(--focus-inner);
+}
+.tb-card-head { display: flex; align-items: center; gap: var(--space-8); height: var(--close-size); padding-left: var(--space-4); }
+.tb-card-title { flex: 1; min-width: 0; font-size: 12px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tb-close {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  width: var(--close-size);
+  height: var(--close-size);
+  border-radius: var(--radius-sm);
+  display: grid;
+  place-items: center;
+  visibility: hidden;
+}
+.tb-card:hover .tb-close, .tb-card.is-hover .tb-close, .tb-card:focus-within .tb-close { visibility: visible; }
+.tb-close:hover, .tb-close.is-hover { background: var(--close-hover); color: var(--badge-fg); }
+.tb-shot {
+  width: var(--thumb-width);
+  height: var(--thumb-height);
+  border-radius: var(--radius-sm);
+  background: var(--thumb-placeholder);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+.tb-shot .win { width: 100%; height: 100%; background: var(--flyout-bg-solid); display: flex; flex-direction: column; }
+.tb-shot .win .bar { height: 14px; background: var(--surface); border-bottom: 1px solid var(--divider); }
+.tb-shot .win .line { height: 6px; margin: 8px 12px 0; border-radius: 3px; background: var(--thumb-placeholder); }
+.tb-shot .win .line.short { width: 40%; }
+.tb-shot .win .line.mid { width: 70%; }
+.tb-shot .minimized { font-size: 12px; line-height: 16px; color: var(--text-secondary); }
+
+/* WindowListFlyout, ContextMenu */
+.tb-menu { min-width: var(--menu-min-width); padding: var(--space-4); display: flex; flex-direction: column; }
+.tb-menu-head { font-size: 12px; line-height: 16px; font-weight: 600; padding: var(--space-8) var(--space-12) var(--space-4); }
+.tb-menu-hint { font-size: 12px; line-height: 16px; color: var(--text-secondary); padding: 0 var(--space-12) var(--space-8); max-width: 260px; }
+.tb-link { appearance: none; border: 0; background: none; padding: 0; font: inherit; color: var(--accent); text-decoration: underline; }
+.tb-item {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  height: var(--menu-item-height);
+  padding: 0 var(--space-12);
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  text-align: left;
+  width: 100%;
+}
+.tb-item:hover, .tb-item.is-hover { background: var(--item-hover); }
+.tb-item:active, .tb-item.is-pressed { background: var(--item-pressed); }
+.tb-item:focus-visible, .tb-item.is-focus { outline: 2px solid var(--focus-outer); outline-offset: -2px; box-shadow: inset 0 0 0 3px var(--focus-inner); }
+.tb-item[aria-disabled="true"] { color: var(--text-disabled); }
+.tb-item .slot { width: var(--icon-size-small); height: var(--icon-size-small); flex: none; display: grid; place-items: center; }
+.tb-item .text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tb-item .meta { color: var(--text-secondary); font-size: 12px; }
+.tb-sep { height: 1px; background: var(--divider); margin: var(--space-4) calc(-1 * var(--space-4)); }
+
+/* Tooltip */
+.tb-tooltip {
+  display: inline-block;
+  font-size: 12px;
+  line-height: 16px;
+  padding: 6px var(--space-8);
+  border-radius: var(--radius-sm);
+  background: var(--flyout-bg-solid);
+  border: 1px solid var(--flyout-stroke);
+  box-shadow: var(--shadow-tooltip);
+  color: var(--text-primary);
+}
+
+/* DragReorder */
+.tb-btn.is-dragging { background: var(--button-hover); box-shadow: var(--shadow-tooltip); translate: 0 -4px; }
+.tb-slot { width: var(--button-min-width); height: var(--button-height); flex: none; }
+.tb-btn.is-drop-target { background: var(--accent-subtle); border-color: var(--accent); }
+
+@media (prefers-reduced-transparency: reduce) {
+  .tb-bar { background: var(--taskbar-bg-solid); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .tb-flyout { background: var(--flyout-bg-solid); backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tb-btn, .tb-icon, .tb-ind { transition-property: background-color, opacity; }
+  .tb-btn:active .tb-icon, .tb-btn.is-pressed .tb-icon { scale: none; }
+}

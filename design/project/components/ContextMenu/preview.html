@@ -1,0 +1,38 @@
+<!-- @dsCard group="Flyouts" height=520 width=960 subtitle="우클릭 메뉴는 포인터 위치가 아니라 버튼 바로 위, 버튼 가운데에 맞춰 뜹니다. 화면 끝에서는 안쪽으로 밀립니다." -->
+<style>
+  .cm-anchor { position: relative; display: inline-flex; }
+  .cm-anchor > .tb-menu { position: absolute; bottom: calc(100% + 4px + var(--space-8)); left: 50%; translate: -50% 0; }
+  .cm-anchor.end > .tb-menu { left: auto; right: calc(-1 * var(--space-4)); translate: none; }
+</style>
+<div class="tb-stage" style="padding:0;height:500px;justify-content:flex-end">
+  <nav class="tb-bar" aria-label="작업표시줄">
+    <button class="tb-btn" aria-label="파일 관리자, 다운로드"><span class="tb-icon-wrap"><span class="tb-icon s4" aria-hidden="true">F</span></span><span class="tb-label">다운로드</span><span class="tb-ind"></span></button>
+    <button class="tb-btn" aria-label="터미널, taskbar — zsh"><span class="tb-icon-wrap"><span class="tb-icon s1" aria-hidden="true">T</span></span><span class="tb-label">taskbar — zsh</span><span class="tb-ind"></span></button>
+    <span class="cm-anchor">
+      <button class="tb-btn is-active is-hover" aria-label="브라우저, 디자인 시스템 카탈로그, 맨 앞" aria-expanded="true"><span class="tb-icon-wrap"><span class="tb-icon s3" aria-hidden="true">B</span></span><span class="tb-label">디자인 시스템 카탈로그</span><span class="tb-ind"></span></button>
+      <div class="tb-flyout tb-menu" role="menu" aria-label="브라우저 메뉴">
+        <button class="tb-item" role="menuitem"><span class="slot"><svg class="tb-glyph small" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="text">디자인 시스템 카탈로그</span></button>
+        <button class="tb-item" role="menuitem"><span class="slot"></span><span class="text">새 탭 (최소화됨)</span></button>
+        <div class="tb-sep" role="separator"></div>
+        <button class="tb-item is-hover" role="menuitem"><span class="slot"></span><span class="text">기본 창 표시</span></button>
+        <div class="tb-sep" role="separator"></div>
+        <button class="tb-item" role="menuitem" aria-haspopup="menu"><span class="slot"></span><span class="text">옵션</span><span class="slot"><svg class="tb-glyph small" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><path d="M6 3.5l4.5 4.5L6 12.5"/></svg></span></button>
+        <button class="tb-item" role="menuitem"><span class="slot"><svg class="tb-glyph small" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" aria-hidden="true"><path d="M6 2.5h4l-.5 4 2 2v1h-7v-1l2-2zM8 9.5v4"/></svg></span><span class="text">작업표시줄에서 고정 해제</span></button>
+        <div class="tb-sep" role="separator"></div>
+        <button class="tb-item" role="menuitem"><span class="slot"></span><span class="text">모든 윈도우 보기</span></button>
+        <button class="tb-item" role="menuitem"><span class="slot"></span><span class="text">가리기</span></button>
+        <button class="tb-item is-focus" role="menuitem"><span class="slot"></span><span class="text">종료</span><span class="meta">⌥ 강제 종료</span></button>
+      </div>
+    </span>
+    <span class="tb-spacer"></span>
+    <span class="tb-divider" aria-hidden="true"></span>
+    <span class="cm-anchor end">
+      <button class="tb-btn icon-only is-hover" aria-label="휴지통" aria-expanded="true"><svg class="tb-glyph" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" aria-hidden="true"><path d="M3 4h10M6.5 4V2.5h3V4M4.5 4l.6 9.5h5.8l.6-9.5"/></svg></button>
+      <div class="tb-flyout tb-menu" role="menu" aria-label="휴지통 메뉴">
+        <button class="tb-item" role="menuitem"><span class="slot"></span><span class="text">열기</span></button>
+        <div class="tb-sep" role="separator"></div>
+        <button class="tb-item" role="menuitem" aria-disabled="true"><span class="slot"></span><span class="text">휴지통 비우기</span></button>
+      </div>
+    </span>
+  </nav>
+</div>

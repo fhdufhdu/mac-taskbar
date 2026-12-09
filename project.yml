@@ -1,0 +1,29 @@
+name: Taskbar
+options:
+  deploymentTarget:
+    macOS: "27.0"
+packages:
+  TaskbarCore:
+    path: Packages/TaskbarCore
+targets:
+  Taskbar:
+    type: application
+    platform: macOS
+    sources: [App]
+    dependencies:
+      - package: TaskbarCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.taskbar.Taskbar
+        INFOPLIST_FILE: App/Info.plist
+        CODE_SIGN_ENTITLEMENTS: App/Taskbar.entitlements
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "Apple Development"
+        DEVELOPMENT_TEAM: 4GBV46LZHD
+        ENABLE_HARDENED_RUNTIME: YES
+        ENABLE_APP_SANDBOX: NO
+        SWIFT_VERSION: "6"
+        SWIFT_STRICT_CONCURRENCY: complete
+        MARKETING_VERSION: 0.1.0
+        CURRENT_PROJECT_VERSION: 0.1.0
+        MACOSX_DEPLOYMENT_TARGET: "27.0"

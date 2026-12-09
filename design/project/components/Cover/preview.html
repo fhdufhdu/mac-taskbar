@@ -1,0 +1,43 @@
+<!-- @dsCard height=288 -->
+<style>
+  .cv { position: relative; width: 960px; height: 288px; background: var(--surface); font-family: var(--font-sans); overflow: hidden; }
+  .cv svg { position: absolute; inset: 0; }
+  .cv .ink { fill: var(--text-primary); }
+  .cv .accent { fill: var(--accent); }
+  .cv .subtle { fill: var(--accent-subtle); }
+  .cv .badge { fill: var(--badge-bg); }
+  .cv .ground { fill: var(--surface); }
+  .cv .tile { rx: var(--radius-sm); }
+  .cv .slab { rx: var(--radius-md); }
+  .cv .pill { rx: 1.5px; }
+  .cv .text { position: absolute; left: 48px; bottom: 40px; max-width: 440px; }
+  .cv h1 { margin: 0; font-size: 96px; line-height: .92; font-weight: 700; letter-spacing: -2px; color: var(--text-primary); }
+  .cv p { margin: 16px 0 0; font-size: 14px; line-height: 20px; color: var(--text-secondary); }
+</style>
+<div class="cv">
+  <!--
+    blocks: text-primary 400x176 slab (bleeds top/right), accent 176x192 (bleeds bottom), accent-subtle 288x96 (bleeds bottom-right), badge-bg 32 disc
+    arrangement: one tall ink slab with an accent slab and a tint strip as satellites, all right of x = 480
+    pattern: "geometric, modular, dense UI" row — taskbar buttons cut from the ink slab as radius-sm tiles, one merged two-wide like a labelled button, indicator pills under them
+    scales: tiles button-height 40, gaps space-8, pills indicator-height 3 at indicator-width-rest 6 / -active 16, radii radius-sm 4 and radius-md 8
+  -->
+  <svg viewBox="0 0 960 288" width="960" height="288" aria-hidden="true">
+    <rect class="ink slab" x="560" y="-8" width="408" height="184"/>
+    <rect class="accent slab" x="480" y="96" width="176" height="200"/>
+    <rect class="subtle slab" x="672" y="192" width="296" height="104"/>
+    <rect class="ground tile" x="680" y="104" width="88" height="40"/>
+    <rect class="ground tile" x="776" y="104" width="40" height="40"/>
+    <rect class="ground tile" x="824" y="104" width="40" height="40"/>
+    <rect class="ground tile" x="872" y="104" width="40" height="40"/>
+    <rect class="ground tile" x="920" y="104" width="40" height="40"/>
+    <rect class="accent pill" x="716" y="152" width="16" height="3"/>
+    <rect class="subtle pill" x="793" y="152" width="6" height="3"/>
+    <rect class="subtle pill" x="841" y="152" width="6" height="3"/>
+    <rect class="subtle pill" x="937" y="152" width="6" height="3"/>
+    <circle class="badge" cx="812" cy="104" r="8"/>
+  </svg>
+  <div class="text">
+    <h1>Taskbar</h1>
+    <p>독의 기능을 윈도우 11 작업표시줄 모양으로, 모든 모니터 아래에.</p>
+  </div>
+</div>
