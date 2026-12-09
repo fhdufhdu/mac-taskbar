@@ -58,8 +58,10 @@ final class FlyoutController {
 
     /// `content`를 `anchor` 위에 엽니다. 이미 열려 있는 플라이아웃은 먼저 닫습니다.
     /// 메뉴만 키 창이 되며(방향키·Enter·Esc), 나머지는 키 포커스를 가져가지 않습니다.
+    /// `rises`가 false면 아래에서 올라오지 않고 제자리에서 나타납니다.
     func show(
-        content: NSView, anchor: CGRect, barTop: CGFloat, on screen: NSScreen, kind: FlyoutKind, owner: String
+        content: NSView, anchor: CGRect, barTop: CGFloat, on screen: NSScreen, kind: FlyoutKind, owner: String,
+        rises: Bool = true
     ) {
         cancelTimers()
         dismissImmediately()
@@ -81,7 +83,7 @@ final class FlyoutController {
             anchor: anchor, barTop: barTop, screen: screen, cardFrame: contentFrame)
         installKeyMonitors()
 
-        let rise = Theme.reduceMotion ? 0 : DesignTokens.space8
+        let rise = Theme.reduceMotion || !rises ? 0 : DesignTokens.space8
         panel.setFrame(frame.offsetBy(dx: 0, dy: -rise), display: false)
         panel.alphaValue = 0
         if keyable { panel.makeKeyAndOrderFront(nil) } else { panel.orderFrontRegardless() }
@@ -198,8 +200,8 @@ final class FlyoutController {
 
     /// 포인터가 owner의 버튼 위에 올라왔을 때 부릅니다. `delay`초 뒤에 `makeContent()`로 만든 플라이아웃을 엽니다.
     /// 같은 owner의 플라이아웃이 이미 열려 있으면 닫기 예약만 취소합니다. 다른 owner의 이름표는 바로 닫습니다.
-    /// 다른 owner의 미리보기는 바로 닫지 않고 닫기 예약을 그대로 둡니다. 미리보기로 가는 길에 이웃 버튼을 스쳐도
-    /// 닫힘 지연 안에 미리보기에 닿으면 계속 열려 있습니다.
+    /// 다른 owner의 미리보기가 열려 있으면 그 미리보기를 닫힘 지연 동안 그대로 두었다가 새 플라이아웃으로 바로 바꿉니다.
+    /// 미리보기로 가는 길에 이웃 버튼을 스쳐도 닫힘 지연 안에 미리보기에 닿으면 계속 열려 있습니다.
     /// 우클릭 메뉴가 열려 있으면 아무 일도 하지 않습니다. 메뉴는 Esc, 바깥 클릭, 항목 실행으로만 닫힙니다.
     func hoverBegan(
         owner: String, anchor: CGRect, barTop: CGFloat, on screen: NSScreen, kind: FlyoutKind = .tooltip,
@@ -208,31 +210,34 @@ final class FlyoutController {
         guard presented?.kind != .menu else { return }
         let open = presented?.owner
         let keepsOtherPreview = open != nil && open != owner && presented?.kind == .preview
-        if !keepsOtherPreview { closeTask?.cancel() }
+        closeTask?.cancel()
         // 다른 owner의 이름표를 먼저 닫아(내용의 갱신 작업이 멈춤) 새 예약을 세웁니다. `close()`가 예약을 지우므로 닫은 뒤에 예약합니다.
         if let open, open != owner, !keepsOtherPreview { close() }
         if hover.enter(owner, open: open) == .keepOpen {
             openTask?.cancel()
             return
         }
+        let wait = keepsOtherPreview ? max(previewCloseDelay(), DesignTokens.Motion.fast) : delay
         openTask?.cancel()
         openTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(delay))
+            try? await Task.sleep(for: .seconds(wait))
             // 지연이 0이어도 한 번 양보해, 같은 순간에 들어온 다음 호버가 이 예약을 먼저 대체할 수 있게 합니다.
             await Task.yield()
             guard !Task.isCancelled, let self, hover.fire(owner) else { return }
-            // 이전 플라이아웃의 갱신 작업을 새 내용이 시작되기 전에 멈춥니다.
-            dismissImmediately()
-            show(content: makeContent(), anchor: anchor, barTop: barTop, on: screen, kind: kind, owner: owner)
+            // 이전 플라이아웃의 갱신 작업을 새 내용이 시작되기 전에 멈춥니다. 열려 있던 미리보기는 새 플라이아웃과 겹쳐 사라집니다.
+            let swapping = presented != nil
+            if swapping { dismissAnimated() } else { dismissImmediately() }
+            show(content: makeContent(), anchor: anchor, barTop: barTop, on: screen, kind: kind, owner: owner, rises: !swapping)
         }
     }
 
-    /// 포인터가 owner의 버튼을 떠났을 때 부릅니다. 열기 예약을 취소하고, 열려 있으면 닫기를 예약합니다.
+    /// 포인터가 owner의 버튼을 떠났을 때 부릅니다. 열기 예약을 취소하고, 플라이아웃이 열려 있으면 닫기를 예약합니다.
+    /// 다른 owner의 미리보기로 바꾸려던 예약을 취소한 경우에도 그 미리보기의 닫기를 예약합니다.
     func hoverEnded(owner: String) {
         guard presented?.kind != .menu else { return }
         let exit = hover.exit(owner, open: presented?.owner)
         if exit.cancelsPending { openTask?.cancel() }
-        if exit.schedulesClose { scheduleClose(leavingButton: true) }
+        if exit.schedulesClose || (exit.cancelsPending && presented != nil) { scheduleClose(leavingButton: true) }
     }
 
     private func flyoutHoverChanged(_ inside: Bool) {
