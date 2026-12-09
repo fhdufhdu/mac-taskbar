@@ -29,7 +29,9 @@ public struct LayoutInput: Sendable {
 /// 배치 계산 결과다. x는 막대 왼쪽 끝, y는 막대 위쪽 끝에서 잰 값이다.
 public struct LayoutResult: Sendable, Equatable {
     public var sizeClass: SizeClass
+    /// `.truncated`에서 최소 폭까지 줄어든 레이블 버튼은 레이블이 들어갈 자리가 없으므로 소비자가 레이블을 숨긴다.
     public var labelMode: LabelMode
+    /// 입력 `labelWidths`와 같은 순서의 버튼 프레임이다.
     public var buttonFrames: [CGRect]
     public var trashFrame: CGRect
     public var dividerX: CGFloat
@@ -56,6 +58,21 @@ public enum TaskbarLayout {
 
     private static let dividerWidth: CGFloat = 1
 
+    private struct Geometry {
+        let trashMinX: CGFloat
+        let dividerX: CGFloat
+        let appEnd: CGFloat
+        let available: CGFloat
+    }
+
+    private static func geometry(barWidth: CGFloat, metrics: Metrics) -> Geometry {
+        let trashMinX = barWidth - DesignTokens.space12 - metrics.minWidth
+        let dividerX = trashMinX - DesignTokens.space4 - dividerWidth
+        let appEnd = dividerX - DesignTokens.space4
+        return Geometry(
+            trashMinX: trashMinX, dividerX: dividerX, appEnd: appEnd, available: appEnd - DesignTokens.space12)
+    }
+
     public static func layout(_ input: LayoutInput) -> LayoutResult {
         let settings = input.settings
         let regular = Metrics.regular
@@ -69,16 +86,17 @@ public enum TaskbarLayout {
             sizeClass = .compact
         case .whenFull:
             let fullWidth = totalWidth(fullWidths(input.labelWidths, showLabels: showLabels, metrics: regular))
-            let available = appAreaWidth(barWidth: input.barWidth, metrics: regular)
+            let available = geometry(barWidth: input.barWidth, metrics: regular).available
             let margin = input.previousSizeClass == .compact ? regular.minWidth : 0
             sizeClass = fullWidth + margin <= available ? .regular : .compact
         }
 
         let metrics = sizeClass == .regular ? Metrics.regular : Metrics.compact
-        let trashMinX = input.barWidth - DesignTokens.space12 - metrics.minWidth
-        let dividerX = trashMinX - DesignTokens.space4 - dividerWidth
-        let appEnd = dividerX - DesignTokens.space4
-        let available = appEnd - DesignTokens.space12
+        let area = geometry(barWidth: input.barWidth, metrics: metrics)
+        let trashMinX = area.trashMinX
+        let dividerX = area.dividerX
+        let appEnd = area.appEnd
+        let available = area.available
 
         let full = fullWidths(input.labelWidths, showLabels: showLabels, metrics: metrics)
         let gaps = gapWidth(count: full.count)
@@ -120,12 +138,6 @@ public enum TaskbarLayout {
             trashFrame: CGRect(x: trashMinX, y: y, width: metrics.minWidth, height: metrics.buttonHeight),
             dividerX: dividerX,
             barHeight: metrics.barHeight)
-    }
-
-    private static func appAreaWidth(barWidth: CGFloat, metrics: Metrics) -> CGFloat {
-        let trashMinX = barWidth - DesignTokens.space12 - metrics.minWidth
-        let appEnd = trashMinX - DesignTokens.space4 - dividerWidth - DesignTokens.space4
-        return appEnd - DesignTokens.space12
     }
 
     private static func fullWidths(_ labelWidths: [CGFloat?], showLabels: Bool, metrics: Metrics) -> [CGFloat] {

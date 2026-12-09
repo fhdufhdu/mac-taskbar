@@ -69,6 +69,7 @@ private func input(
     let result = TaskbarLayout.layout(
         input(labels: Array(repeating: 60, count: 12), settings: TaskbarSettings(smallButtons: .whenFull)))
     #expect(result.sizeClass == .compact)
+    #expect(result.labelMode == .truncated)
     #expect(result.barHeight == 32)
 }
 
@@ -90,6 +91,16 @@ private func input(
     let roomy = TaskbarLayout.layout(
         input(labels: Array(repeating: nil, count: 20) + [101], settings: settings, previous: .compact))
     #expect(roomy.sizeClass == .regular)
+
+    // 같은 빡빡한 입력(여유 20)이어도 직전이 regular면 regular 유지
+    let stayRegular = TaskbarLayout.layout(
+        input(labels: Array(repeating: nil, count: 20) + [131], settings: settings, previous: .regular))
+    #expect(stayRegular.sizeClass == .regular)
+
+    // 레이블 폭 107 → 전체 920 + 159 = 1079, 여유 1123 - 1079 = 44 → 경계 포함으로 regular 복귀
+    let boundary = TaskbarLayout.layout(
+        input(labels: Array(repeating: nil, count: 20) + [107], settings: settings, previous: .compact))
+    #expect(boundary.sizeClass == .regular)
 }
 
 @Test func truncatesBeforeHiding() {
@@ -105,13 +116,10 @@ private func input(
 }
 
 @Test func truncationFloorsAtMinWidth() {
-    // 레이블 버튼 폭 112와 200, 나머지 레이블 없는 버튼 10개(44).
-    // 고정 = 440 + 간격 2 * 11 = 462. 남는 1123 - 462 = 661 를 레이블 버튼 두 개에 비율 배분.
-    // 전체 폭 112 + 200 = 312 → 비율 661/312 > 1 이라 넘치지 않음. 폭을 키워 확인하려면 개수를 늘림.
+    // 레이블 없는 버튼 22개(44)와 레이블 버튼 2개(전체 폭 112, 200).
+    // 고정 = 22 * 44 + 간격 23 * 2 = 1014, 레이블 버튼에 남는 폭 = 1123 - 1014 = 109
+    // 비율 109/312 = 0.349 → 112 * 0.349 = 39.1 < 44 라 첫 버튼은 44에 고정, 나머지 200 버튼 = 109 - 44 = 65
     let labels: [CGFloat?] = Array(repeating: nil, count: 22) + [60, 500]
-    // 고정 = 22 * 44 = 968, 간격 2 * 23 = 46, 남는 폭 = 1123 - 968 - 46 = 109
-    // 레이블 버튼 전체 폭 112 + 200 = 312, 비율 109/312 = 0.349 → 112 * 0.349 = 39.1 < 44 로 바닥 44,
-    // 나머지 = 109 - 44 = 65 (200 버튼) 이 되어 44 이상이므로 확정
     let result = TaskbarLayout.layout(input(labels: labels))
     #expect(result.labelMode == .truncated)
     #expect(abs(result.buttonFrames[22].width - 44) < 0.001)
@@ -167,4 +175,12 @@ private func input(
     let result = TaskbarLayout.layout(input(labels: []))
     #expect(result.buttonFrames.isEmpty)
     #expect(result.labelMode == .full)
+}
+
+@Test func centerClampsAtMarginWhenHidden() {
+    // 최소 폭 40개 = 40 * 44 + 78 = 1838 > 1123 → 숨김, 가운데 시작이 12보다 왼쪽이면 12로 고정
+    let result = TaskbarLayout.layout(
+        input(labels: Array(repeating: 60, count: 40), settings: TaskbarSettings(alignment: .center)))
+    #expect(result.labelMode == .hidden)
+    #expect(result.buttonFrames[0].minX == 12)
 }
