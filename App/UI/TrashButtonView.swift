@@ -51,6 +51,7 @@ struct TrashButtonView: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("휴지통")
+        .accessibilityValue(store.trash.accessibilityValue ?? "")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { open() }
     }

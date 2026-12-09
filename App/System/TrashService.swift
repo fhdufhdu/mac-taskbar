@@ -25,6 +25,7 @@ final class TrashService {
     private(set) var status: TrashStatus?
 
     @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored private var activationObserver: (any NSObjectProtocol)?
 
     /// 비우기 메뉴를 켤 상태입니다. 상태를 모르거나 읽지 못했을 때도 켜 두어 비우기를 눌렀을 때 권한 안내를 볼 수 있게 합니다.
     var canEmpty: Bool { status != .empty }
@@ -33,6 +34,15 @@ final class TrashService {
     var symbolName: String {
         if case .full = status { return "trash.fill" }
         return "trash"
+    }
+
+    /// 접근성 값입니다. 상태를 모르면 nil입니다.
+    var accessibilityValue: String? {
+        switch status {
+        case .empty: "비어 있음"
+        case .full(let count): "항목 \(count)개"
+        case .unreadable, .denied, nil: nil
+        }
     }
 
     /// 이름표 문구입니다.
@@ -44,7 +54,15 @@ final class TrashService {
         }
     }
 
+    /// 폴링을 시작하고, 앱이 활성화될 때마다 `retryIfDenied`를 부릅니다.
     func start() {
+        if activationObserver == nil {
+            activationObserver = NotificationCenter.default.addObserver(
+                forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated { self?.retryIfDenied() }
+            }
+        }
         guard task == nil else { return }
         task = Task { [weak self] in
             while !Task.isCancelled {
@@ -54,6 +72,11 @@ final class TrashService {
         }
     }
 
+    /// 자동화 권한이 없어 멈춘 상태라면 읽기를 다시 시작합니다. 다시 읽어도 거부되면 멈춥니다.
+    func retryIfDenied() {
+        if status == .denied { start() }
+    }
+
     /// 상태를 한 번 읽습니다. 자동화 권한이 없어 읽기를 멈춰야 하면 false입니다.
     @discardableResult
     private func refresh() async -> Bool {
@@ -61,6 +84,7 @@ final class TrashService {
         guard !Task.isCancelled else { return false }
         status = read
         if read == .denied {
+            task?.cancel()
             task = nil
             return false
         }
@@ -81,7 +105,9 @@ final class TrashService {
         alert.informativeText = "이 동작은 취소할 수 없습니다."
         let confirm = alert.addButton(withTitle: "휴지통 비우기")
         confirm.hasDestructiveAction = true
-        alert.addButton(withTitle: "취소")
+        confirm.keyEquivalent = ""
+        let cancel = alert.addButton(withTitle: "취소")
+        cancel.keyEquivalent = "\r"
         guard alert.runModal() == .alertFirstButtonReturn else { return }
 
         let process = Self.osascriptProcess("tell application \"Finder\" to empty trash")
@@ -91,7 +117,7 @@ final class TrashService {
             let message = String(data: errors.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
             let failed = finished.terminationStatus != 0
             Task { @MainActor in
-                if failed { Self.showEmptyFailure(message) }
+                if failed, !Self.isUserCanceled(message) { Self.showEmptyFailure(message) }
                 await self?.refresh()
             }
         }
@@ -129,6 +155,9 @@ final class TrashService {
             process.standardError = errors
             do {
                 try process.run()
+                let timeout = DispatchWorkItem { if process.isRunning { process.terminate() } }
+                DispatchQueue.global().asyncAfter(deadline: .now() + readTimeoutSeconds, execute: timeout)
+                defer { timeout.cancel() }
                 let out = output.fileHandleForReading.readDataToEndOfFile()
                 let err = errors.fileHandleForReading.readDataToEndOfFile()
                 process.waitUntilExit()
@@ -148,6 +177,13 @@ final class TrashService {
                 return .unreadable
             }
         }.value
+    }
+
+    /// 이 시간 안에 끝나지 않는 읽기는 중단하고 읽지 못한 것으로 봅니다.
+    private nonisolated static let readTimeoutSeconds = 10.0
+
+    private nonisolated static func isUserCanceled(_ message: String) -> Bool {
+        message.contains("(-128)")
     }
 
     private nonisolated static func isAutomationDenied(_ message: String) -> Bool {

@@ -1,9 +1,9 @@
 import AppKit
 import TaskbarCore
 
-/// 진짜 Dock의 알림 배지를 손쉬운 사용으로 읽어 2초마다 갱신한다. 읽기는 메인 액터 밖에서 하며,
-/// 손쉬운 사용 권한이 없으면 손쉬운 사용 호출 없이 배지가 없는 것으로 다룬다.
-/// Dock은 배지가 바뀌어도 손쉬운 사용 알림을 보내지 않아 주기적으로 읽는다.
+/// 진짜 Dock의 알림 배지를 손쉬운 사용으로 읽어 2초마다 갱신합니다. 읽기는 메인 액터 밖에서 하며,
+/// 손쉬운 사용 권한이 없으면 손쉬운 사용 호출 없이 배지가 없는 것으로 다룹니다.
+/// Dock은 배지가 바뀌어도 손쉬운 사용 알림을 보내지 않아 주기적으로 읽습니다.
 @MainActor
 final class DockBadgeReader {
     private static let interval = Duration.seconds(2)
@@ -13,7 +13,7 @@ final class DockBadgeReader {
     private var onChange: (@MainActor (_ badges: [URL: String]) -> Void)?
     private var currentBadges: [URL: String] = [:]
 
-    /// 읽은 배지가 이전과 다를 때만 `onChange`를 부른다.
+    /// 읽은 배지가 이전과 다를 때만 `onChange`를 부릅니다.
     func start(onChange: @escaping @MainActor (_ badges: [URL: String]) -> Void) {
         stop()
         self.onChange = onChange
@@ -33,12 +33,12 @@ final class DockBadgeReader {
 
     private func refresh() async {
         guard AccessibilityPermission.isGranted else {
-            publish(currentBadges.isEmpty ? currentBadges : [:])
+            publish([:])
             return
         }
         let badges = await Task.detached { Self.readBadges() }.value
         guard !Task.isCancelled else { return }
-        // 읽기에 실패하면 이전 배지를 유지한다.
+        // 읽기에 실패하면 이전 배지를 유지합니다.
         publish(AccessibilityPermission.isGranted ? (badges ?? currentBadges) : [:])
     }
 
@@ -48,8 +48,8 @@ final class DockBadgeReader {
         onChange?(badges)
     }
 
-    /// Dock의 항목 목록을 한 번 훑어 앱 URL별 배지 문자열을 읽는다. 배지가 없는 항목은 넣지 않는다.
-    /// Dock 프로세스가 없거나 읽기가 실패하거나 시간 안에 끝나지 않으면 nil이다.
+    /// Dock의 항목 목록을 한 번 훑어 앱 URL별 배지 문자열을 읽습니다. 배지가 없는 항목은 넣지 않습니다.
+    /// Dock 프로세스가 없거나 읽기가 실패하거나 시간 안에 끝나지 않으면 nil입니다.
     private nonisolated static func readBadges() -> [URL: String]? {
         guard let items = dockItems() else { return nil }
         var badges: [URL: String] = [:]

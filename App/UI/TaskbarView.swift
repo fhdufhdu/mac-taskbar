@@ -82,7 +82,8 @@ struct TaskbarView: View {
                 TrashButtonView(
                     frame: layout.trashFrame, sizeClass: layout.sizeClass,
                     onHoverChange: tooltipHover(owner: ScreenModel.trashOwner, frame: layout.trashFrame, barHeight: layout.barHeight) {
-                        store.trash.tooltip
+                        store.trash.retryIfDenied()
+                        return store.trash.tooltip
                     },
                     onContextMenu: { model.openContextMenu(for: ScreenModel.trashOwner, store: store) })
                     .offset(x: layout.trashFrame.minX, y: layout.trashFrame.minY)

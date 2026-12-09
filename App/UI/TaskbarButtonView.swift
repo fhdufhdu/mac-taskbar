@@ -116,10 +116,10 @@ struct TaskbarButtonView: View {
             .scaleEffect(isPressed ? 0.9 : 1)
             .animation(motion(DesignTokens.Motion.fast), value: isPressed)
             .overlay(alignment: .topLeading) {
-                if case .text(let text) = BadgeText.display(item.badge) {
-                    BadgeView(text: text, isCompact: isCompact, iconSize: iconSize)
-                } else if BadgeText.display(item.badge) == .dot {
-                    BadgeView(text: nil, isCompact: isCompact, iconSize: iconSize)
+                switch BadgeText.display(item.badge) {
+                case .none: EmptyView()
+                case .dot: BadgeView(text: nil, isCompact: isCompact, iconSize: iconSize)
+                case .text(let text): BadgeView(text: text, isCompact: isCompact, iconSize: iconSize)
                 }
             }
     }
@@ -145,6 +145,7 @@ struct TaskbarButtonView: View {
         switch BadgeText.display(item.badge) {
         case .none: break
         case .dot: parts.append("알림 있음")
+        case .text("99+"): parts.append("알림 99개 이상")
         case .text(let text): parts.append(Int(text).map { "알림 \($0)개" } ?? "알림 \(text)")
         }
         if !item.isRunning { parts.append("실행 안 함") }
