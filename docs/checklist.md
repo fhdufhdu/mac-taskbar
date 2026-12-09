@@ -6,7 +6,7 @@ Taskbar 최종 빌드(BASE 96767b2)를 `docs/intent.md`의 완료 기준과 구�
 - Release 서명 빌드(`le run apple-signing -- scripts/build-signed.sh Release`): 성공, 로그 `.superpowers/sdd/2026-12-09-taskbar/evidence/task-17/release-build.log`
 - 점검 시점에 Mac 화면이 잠겨 있어 이번 점검에서는 스크린샷을 새로 찍지 못했습니다. 화면 증거는 이전 Task가 모은 파일을 인용합니다.
 
-증거 경로의 `.superpowers/sdd/2026-12-09-taskbar/evidence/`는 `.superpowers/sdd/2026-12-09-taskbar/evidence/`를 줄여 쓴 것입니다.
+증거 파일은 로컬에만 있고 git에 올라가지 않습니다(`.superpowers/`는 git 무시 대상).
 
 ## 완료 기준
 
@@ -51,13 +51,13 @@ Taskbar 최종 빌드(BASE 96767b2)를 `docs/intent.md`의 완료 기준과 구�
 
 ### 발견한 사항
 
-- ❌ (경미, 주석) `App/Store/TaskbarStore.swift:206`의 `movePinned` 주석이 "(Option+화살표)"라고 쓰지만 이 키 입력은 R18로 코드에서 삭제돼 지금은 VoiceOver 동작만 호출합니다. 동작 결함은 아니며 주석만 고치면 됩니다.
+- ✅ (경미, 주석) `App/Store/TaskbarStore.swift`의 `movePinned` 주석이 "(Option+화살표)"라고 썼으나 최종 수정에서 VoiceOver 동작을 쓴다고 고쳤습니다.
 - 점검 중 `window-filter` 로그(일반 subrole 규칙으로 창이 빠진 기록)는 최근 30분 동안 비어 있었습니다. 현재 열린 창 중 규칙에 걸린 것이 없다는 뜻입니다.
 
 ## 사용자 결정으로 제외
 
 - **우클릭 메뉴의 "왼쪽으로 이동/오른쪽으로 이동" 제거(R15)**: 고정 앱 순서 바꾸기에 드래그 말고 단일 포인터로 하는 방법이 없어 WCAG 2.5.7(드래그 동작의 대안)을 충족하지 않습니다. VoiceOver의 "왼쪽으로 이동"·"오른쪽으로 이동" 동작은 남아 있습니다. Option+←/→ 키 입력은 R18로 키보드 모드 코드를 지울 때 함께 사라졌습니다.
-- **⌃⌥T 제거(R17·R18)**: 키보드만으로 작업표시줄에 들어갈 방법이 없어 WCAG 2.1.1(키보드)을 충족하지 않습니다. 키보드 조작은 플라이아웃 안으로 한정되고, 작업표시줄 버튼 조작은 VoiceOver 동작(기본 동작, 메뉴 보기, 순서 이동)으로만 합니다.
+- **⌃⌥T 제거(R17·R18)**: 키보드만으로 작업표시줄에 들어갈 방법이 없어 WCAG 2.1.1(키보드)을 충족하지 않습니다. 키보드 조작은 열려 있는 우클릭 메뉴 안으로 한정되고 메뉴를 키보드로 여는 방법은 없으며, 작업표시줄 버튼 조작은 VoiceOver 동작(기본 동작, 메뉴 보기, 순서 이동)으로만 합니다.
 
 ## 사용자 확인 필요
 
