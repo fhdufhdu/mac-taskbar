@@ -67,4 +67,8 @@ struct PinListTests {
         let round = try JSONDecoder().decode(PinList.self, from: JSONEncoder().encode(list))
         #expect(round == list)
     }
+
+    @Test func initDropsDuplicates() {
+        #expect(PinList(bundleIDs: ["a", "b", "a"]).bundleIDs == ["a", "b"])
+    }
 }

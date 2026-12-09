@@ -5,13 +5,13 @@ public struct PinList: Codable, Equatable, Sendable {
     public private(set) var bundleIDs: [String]
 
     public init(bundleIDs: [String] = []) {
-        self.bundleIDs = bundleIDs
+        self.bundleIDs = []
+        for id in bundleIDs { pin(id) }
     }
 
     public init(from decoder: Decoder) throws {
         let ids = try decoder.container(keyedBy: CodingKeys.self).decode([String].self, forKey: .bundleIDs)
-        self.init()
-        for id in ids { pin(id) }
+        self.init(bundleIDs: ids)
     }
 
     private enum CodingKeys: String, CodingKey {
