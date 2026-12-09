@@ -47,6 +47,33 @@ public struct PinList: Codable, Equatable, Sendable {
         }
     }
 
+    /// 끌어 놓은 앱을 `index` 자리에 놓습니다. `index`는 현재 목록 기준 삽입 위치입니다.
+    /// 이미 고정한 앱이면 옮기고, 아니면 그 자리에 새로 고정합니다.
+    public mutating func place(_ id: String, atInsertionIndex index: Int) {
+        guard let from = bundleIDs.firstIndex(of: id) else {
+            pin(id, at: index)
+            return
+        }
+        move(id, to: index > from ? index - 1 : index)
+    }
+
+    /// 고정한 앱을 `offset`칸 옮깁니다. 목록 끝을 넘으면 끝에서 멈춥니다. 고정하지 않은 ID는 무시합니다.
+    public mutating func movePinned(_ id: String, by offset: Int) {
+        guard let from = bundleIDs.firstIndex(of: id) else { return }
+        move(id, to: min(max(from + offset, 0), bundleIDs.count - 1))
+    }
+
+    /// 끌고 있는 x(막대 안 좌표)가 고정 영역(첫 버튼 왼쪽 끝 ~ 마지막 고정 버튼 오른쪽 끝 + 버튼 하나) 안이면
+    /// 삽입 인덱스(x보다 가운데가 왼쪽에 있는 고정 버튼의 수)를, 밖이면 nil을 돌려줍니다.
+    public static func dropIndex(dragX: CGFloat, buttonFrames: [CGRect], pinnedCount: Int) -> Int? {
+        guard let first = buttonFrames.first else { return nil }
+        let pinned = buttonFrames.prefix(pinnedCount)
+        let lastPinned = pinned.last ?? first
+        let areaEnd = pinned.isEmpty ? first.maxX : lastPinned.maxX + lastPinned.width
+        guard dragX >= first.minX, dragX <= areaEnd else { return nil }
+        return pinned.filter { $0.midX < dragX }.count
+    }
+
     /// Dock 설정의 `persistent-apps` 순서대로 번들 ID를 읽습니다. 번들 ID가 없거나 중복인 항목은 건너뜁니다.
     public static func importing(dockPlist: [String: Any]) -> PinList {
         var list = PinList()

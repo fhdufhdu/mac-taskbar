@@ -71,4 +71,54 @@ struct PinListTests {
     @Test func initDropsDuplicates() {
         #expect(PinList(bundleIDs: ["a", "b", "a"]).bundleIDs == ["a", "b"])
     }
+
+    // 버튼 4개(폭 44, 간격 2, x 12부터), 고정 3개.
+    private let dropFrames = (0..<4).map { CGRect(x: 12 + CGFloat($0) * 46, y: 4, width: 44, height: 40) }
+
+    @Test func dropBeforeFirst() {
+        #expect(PinList.dropIndex(dragX: 14, buttonFrames: dropFrames, pinnedCount: 3) == 0)
+    }
+
+    @Test func dropBetween() {
+        #expect(PinList.dropIndex(dragX: 60, buttonFrames: dropFrames, pinnedCount: 3) == 1)
+    }
+
+    @Test func dropAfterLastPinned() {
+        #expect(PinList.dropIndex(dragX: 150, buttonFrames: dropFrames, pinnedCount: 3) == 3)
+    }
+
+    @Test func dropOutside() {
+        #expect(PinList.dropIndex(dragX: 400, buttonFrames: dropFrames, pinnedCount: 3) == nil)
+        #expect(PinList.dropIndex(dragX: 4, buttonFrames: dropFrames, pinnedCount: 3) == nil)
+    }
+
+    @Test func placeMovesPinnedForwardAndBackward() {
+        var list = PinList(bundleIDs: ["a", "b", "c"])
+        list.place("a", atInsertionIndex: 3)
+        #expect(list.bundleIDs == ["b", "c", "a"])
+        list.place("a", atInsertionIndex: 1)
+        #expect(list.bundleIDs == ["b", "a", "c"])
+        list.place("a", atInsertionIndex: 2)
+        #expect(list.bundleIDs == ["b", "a", "c"])
+    }
+
+    @Test func placePinsUnpinnedApp() {
+        var list = PinList(bundleIDs: ["a", "b"])
+        list.place("x", atInsertionIndex: 1)
+        #expect(list.bundleIDs == ["a", "x", "b"])
+        list.place("y", atInsertionIndex: 3)
+        #expect(list.bundleIDs == ["a", "x", "b", "y"])
+    }
+
+    @Test func movePinnedByOffsetClamps() {
+        var list = PinList(bundleIDs: ["a", "b", "c"])
+        list.movePinned("b", by: 1)
+        #expect(list.bundleIDs == ["a", "c", "b"])
+        list.movePinned("b", by: 1)
+        #expect(list.bundleIDs == ["a", "c", "b"])
+        list.movePinned("b", by: -5)
+        #expect(list.bundleIDs == ["b", "a", "c"])
+        list.movePinned("zz", by: 1)
+        #expect(list.bundleIDs == ["b", "a", "c"])
+    }
 }

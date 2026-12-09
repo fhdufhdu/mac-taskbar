@@ -16,6 +16,56 @@ final class ScreenModel {
 
     static let trashOwner = "trash"
 
+    /// 끌고 있는 버튼입니다. `pointerX`는 막대 안 좌표입니다.
+    struct Drag: Equatable {
+        let id: String
+        let startFrame: CGRect
+        var translationX: CGFloat
+        var pointerX: CGFloat
+    }
+    private(set) var drag: Drag?
+
+    /// 끄는 동안 놓을 자리입니다. 고정 영역 밖이면 nil입니다.
+    var dropIndex: Int? {
+        guard let drag, let layout else { return nil }
+        return PinList.dropIndex(
+            dragX: drag.pointerX, buttonFrames: layout.buttonFrames, pinnedCount: items.filter(\.isPinned).count)
+    }
+
+    func dragChanged(id: String, translationX: CGFloat, pointerX: CGFloat) {
+        guard let layout, let index = items.firstIndex(where: { $0.id == id }),
+              layout.buttonFrames.indices.contains(index) else { return }
+        drag = Drag(id: id, startFrame: layout.buttonFrames[index], translationX: translationX, pointerX: pointerX)
+    }
+
+    /// 끌기를 끝냅니다. 고정 영역 안이면 `store.pins`를 바꾸고, 밖이면 아무것도 바꾸지 않아 버튼이 원래 자리로 돌아갑니다.
+    func dragEnded(store: TaskbarStore) {
+        guard let drag else { return }
+        let target = dropIndex
+        self.drag = nil
+        if let target { store.dropOnPins(drag.id, atInsertionIndex: target) }
+    }
+
+    /// 끄는 중이면 놓을 자리를 반영한 버튼 프레임입니다. 끄는 버튼은 포인터를 따라 앱 영역 안에서 움직입니다.
+    func displayFrames(for layout: LayoutResult) -> [CGRect] {
+        guard let drag, let from = items.firstIndex(where: { $0.id == drag.id }),
+              layout.buttonFrames.indices.contains(from) else { return layout.buttonFrames }
+        var frames = layout.buttonFrames
+        let width = frames[from].width
+        let minX = layout.buttonFrames.first?.minX ?? 0
+        let maxX = max(minX, layout.dividerX - DesignTokens.space4 - width)
+        frames[from].origin.x = min(max(drag.startFrame.minX + drag.translationX, minX), maxX)
+        guard let target = dropIndex else { return frames }
+        var order = Array(items.indices).filter { $0 != from }
+        order.insert(from, at: min(target > from ? target - 1 : target, order.count))
+        var x = minX
+        for index in order {
+            if index != from { frames[index].origin.x = x }
+            x += layout.buttonFrames[index].width + DesignTokens.space2
+        }
+        return frames
+    }
+
     /// `frame`은 작업표시줄 안(왼쪽 위 원점) 좌표이고, 화면 좌표로 바꿔 플라이아웃 기준으로 씁니다.
     func placement(frame: CGRect, barHeight: CGFloat) -> (screen: NSScreen, anchor: CGRect, barTop: CGFloat)? {
         guard let screen = NSScreen.screens.first(where: {
@@ -67,13 +117,19 @@ struct TaskbarView: View {
         ZStack(alignment: .topLeading) {
             background
             if let layout = model.layout {
-                ForEach(Array(zip(model.items, layout.buttonFrames)), id: \.0.id) { item, frame in
+                let frames = model.displayFrames(for: layout)
+                ForEach(Array(zip(model.items, frames)), id: \.0.id) { item, frame in
+                    let isDragged = model.drag?.id == item.id
                     TaskbarButtonView(
-                        item: item, frame: frame, labelMode: layout.labelMode, sizeClass: layout.sizeClass,
+                        item: item, frame: frame, isDragging: isDragged, labelMode: layout.labelMode, sizeClass: layout.sizeClass,
                         onHoverChange: hoverHandler(for: item, frame: frame, barHeight: layout.barHeight),
                         onShowWindows: { showWindows(item, frame: frame, barHeight: layout.barHeight) },
-                        onContextMenu: { model.openContextMenu(for: item.id, store: store) })
-                        .offset(x: frame.minX, y: frame.minY)
+                        onContextMenu: { model.openContextMenu(for: item.id, store: store) },
+                        onDragChange: { model.dragChanged(id: item.id, translationX: $0, pointerX: $1) },
+                        onDragEnd: { withAnimation(reorderAnimation) { model.dragEnded(store: store) } })
+                        .offset(x: frame.minX, y: frame.minY - (isDragged ? TaskbarMetrics.dragLift : 0))
+                        .zIndex(isDragged ? 1 : 0)
+                        .animation(isDragged ? nil : reorderAnimation, value: frame.minX)
                 }
                 Rectangle()
                     .fill(Theme.swiftUIColor(DesignTokens.divider))
@@ -90,9 +146,16 @@ struct TaskbarView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .coordinateSpace(name: Self.barSpace)
         .environment(store)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("작업표시줄")
+    }
+
+    static let barSpace = "taskbar-bar"
+
+    private var reorderAnimation: Animation? {
+        Theme.reduceMotion ? nil : .timingCurve(0.1, 0.9, 0.2, 1, duration: DesignTokens.Motion.reorder)
     }
 
     /// 실행 중인 앱은 창이 둘 이상이거나(레이블을 숨기면 하나여도) 포인터를 올릴 때 창 플라이아웃을, 실행 중이 아닌 핀은 이름표를 엽니다.
@@ -130,6 +193,7 @@ struct TaskbarView: View {
         content: @escaping @MainActor (NSScreen) -> NSView
     ) -> (Bool) -> Void {
         return { isInside in
+            guard model.drag == nil else { return }
             guard isInside else {
                 FlyoutController.shared.hoverEnded(owner: owner)
                 return

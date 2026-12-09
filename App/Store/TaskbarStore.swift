@@ -194,6 +194,21 @@ final class TaskbarStore {
         return pinnedNames
     }
 
+    /// 끌어 놓은 버튼을 고정 목록의 `index` 자리에 놓습니다. 번들 ID가 없는 앱(`pid:`)은 고정하지 않습니다.
+    func dropOnPins(_ id: String, atInsertionIndex index: Int) {
+        guard pins.contains(id) || !id.hasPrefix("pid:") else { return }
+        var updated = pins
+        updated.place(id, atInsertionIndex: index)
+        if updated != pins { pins = updated }
+    }
+
+    /// 고정한 앱을 `offset`칸 옮깁니다(Option+화살표).
+    func movePinned(_ id: String, by offset: Int) {
+        var updated = pins
+        updated.movePinned(id, by: offset)
+        if updated != pins { pins = updated }
+    }
+
     private func savePins() {
         guard let data = try? JSONEncoder().encode(pins) else { return }
         defaults.set(data, forKey: Self.pinsKey)

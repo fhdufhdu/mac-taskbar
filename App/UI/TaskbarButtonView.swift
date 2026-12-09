@@ -6,6 +6,8 @@ struct TaskbarButtonView: View {
     @Environment(TaskbarStore.self) private var store
     let item: TaskbarItem
     let frame: CGRect
+    /// 이 버튼을 끌고 있으면 true입니다.
+    let isDragging: Bool
     let labelMode: LabelMode
     let sizeClass: SizeClass
     /// 포인터가 버튼 위로 들어오면 true, 나가면 false로 부릅니다.
@@ -14,6 +16,11 @@ struct TaskbarButtonView: View {
     let onShowWindows: () -> Void
     /// 우클릭이나 Control+클릭으로 우클릭 메뉴를 엽니다.
     let onContextMenu: () -> Void
+    /// 4pt 이상 움직이면 끌기로 보고, 움직일 때마다 가로 이동 거리와 막대 안 포인터 x로 부릅니다.
+    let onDragChange: (CGFloat, CGFloat) -> Void
+    /// 끌기를 마치고 놓았을 때 부릅니다.
+    let onDragEnd: () -> Void
+    @Environment(\.colorScheme) private var colorScheme
     @State private var isHovering = false
     @State private var isPressed = false
     /// 누르는 순간에 이 버튼의 플라이아웃이 열려 있었는지 기억합니다. 누르면 플라이아웃이 닫히므로 클릭이 여닫기를 정합니다.
@@ -33,6 +40,9 @@ struct TaskbarButtonView: View {
             if item.isRunning { indicator }
         }
         .frame(width: frame.width, height: frame.height)
+        .shadow(
+            color: .black.opacity(isDragging ? (colorScheme == .dark ? TaskbarMetrics.shadowTooltip.darkAlpha : TaskbarMetrics.shadowTooltip.lightAlpha) : 0),
+            radius: TaskbarMetrics.shadowTooltip.blur / 2, y: TaskbarMetrics.shadowTooltip.offsetY)
         .contentShape(Rectangle())
         .overlay { ContextMenuTrigger(onOpen: onContextMenu) }
         .onHover {
@@ -40,17 +50,22 @@ struct TaskbarButtonView: View {
             onHoverChange($0)
         }
         .gesture(
-            DragGesture(minimumDistance: 0)
-                .onChanged { _ in
+            DragGesture(minimumDistance: 0, coordinateSpace: .named(TaskbarView.barSpace))
+                .onChanged { value in
                     if !isPressed {
                         flyoutWasOpen = FlyoutController.shared.isOpen(owner: item.id)
                         FlyoutController.shared.close()
                     }
                     isPressed = true
+                    if isDragging || hypot(value.translation.width, value.translation.height) >= TaskbarMetrics.dragStartDistance {
+                        onDragChange(value.translation.width, value.location.x)
+                    }
                 }
                 .onEnded { value in
                     isPressed = false
-                    if hypot(value.translation.width, value.translation.height) < TaskbarMetrics.dragStartDistance {
+                    if isDragging {
+                        onDragEnd()
+                    } else if hypot(value.translation.width, value.translation.height) < TaskbarMetrics.dragStartDistance {
                         click(flyoutWasOpen: flyoutWasOpen)
                     }
                 })
@@ -69,7 +84,7 @@ struct TaskbarButtonView: View {
     }
 
     /// 포인터가 올라와 있거나 이 버튼의 우클릭 메뉴가 열려 있으면 호버 모양을 냅니다.
-    private var showsHover: Bool { isHovering || FlyoutController.shared.menuOwner == item.id }
+    private var showsHover: Bool { isHovering || isDragging || FlyoutController.shared.menuOwner == item.id }
 
     private var fillColor: Color {
         if isPressed { return Theme.swiftUIColor(DesignTokens.buttonPressed) }

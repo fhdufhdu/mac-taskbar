@@ -6,6 +6,9 @@ enum TaskbarMetrics {
     /// 버튼을 누른 채 이 거리 이상 움직이면 클릭이 아니라 끌기로 봅니다(DragReorder).
     static let dragStartDistance: CGFloat = 4
 
+    /// 끄는 버튼을 띄우는 높이입니다(DragReorder).
+    static let dragLift: CGFloat = 4
+
     /// 구분선. 작은 단추 모드에서도 같은 크기입니다.
     static let dividerWidth: CGFloat = 1
     static let dividerHeight: CGFloat = 24
