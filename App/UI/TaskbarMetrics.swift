@@ -14,6 +14,9 @@ enum TaskbarMetrics {
     static let captionFontSize: CGFloat = 12
     static var captionFont: NSFont { NSFont.systemFont(ofSize: captionFontSize) }
 
+    /// `body` 글자 스타일(14pt)입니다.
+    static let bodyFontSize: CGFloat = 14
+
     /// `badge` 글자 스타일(10pt Bold)과 작은 단추 모드의 8pt Bold입니다.
     static let badgeFontSize: CGFloat = 10
     static let badgeFontSizeCompact: CGFloat = 8

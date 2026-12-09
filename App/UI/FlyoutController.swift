@@ -29,17 +29,21 @@ final class FlyoutController {
     func isOpen(owner: String) -> Bool { presented?.owner == owner }
 
     /// `content`를 `anchor` 위에 엽니다. 이미 열려 있는 플라이아웃은 먼저 닫습니다.
-    /// 메뉴만 키 창이 되며(방향키·Esc), 이름표와 미리보기는 키 포커스를 가져가지 않습니다.
-    func show(content: NSView, anchor: CGRect, barTop: CGFloat, on screen: NSScreen, kind: FlyoutKind, owner: String) {
+    /// 메뉴와 `takesKeyFocus`가 true인 플라이아웃만 키 창이 되며(방향키·Enter·Esc), 나머지는 키 포커스를 가져가지 않습니다.
+    func show(
+        content: NSView, anchor: CGRect, barTop: CGFloat, on screen: NSScreen, kind: FlyoutKind, owner: String,
+        takesKeyFocus: Bool = false
+    ) {
         cancelTimers()
         dismissImmediately()
 
+        let keyable = kind == .menu || takesKeyFocus
         let chrome = FlyoutChrome(content: content, kind: kind)
         let contentFrame = FlyoutPlacement.frame(
             size: chrome.cardSize, anchor: anchor, barTop: barTop, screenFrame: screen.frame)
         let frame = chrome.panelFrame(forCardFrame: contentFrame)
 
-        let panel = TransientPanel(contentView: chrome, canBecomeKey: kind == .menu)
+        let panel = TransientPanel(contentView: chrome, canBecomeKey: keyable)
         panel.onCancel = { [weak self] in self?.close() }
         chrome.onHover = { [weak self, weak panel] inside in
             guard let self, let panel, presented?.panel === panel else { return }
@@ -51,7 +55,7 @@ final class FlyoutController {
         let rise = Theme.reduceMotion ? 0 : DesignTokens.space8
         panel.setFrame(frame.offsetBy(dx: 0, dy: -rise), display: false)
         panel.alphaValue = 0
-        if kind == .menu { panel.makeKeyAndOrderFront(nil) } else { panel.orderFrontRegardless() }
+        if keyable { panel.makeKeyAndOrderFront(nil) } else { panel.orderFrontRegardless() }
         NSAnimationContext.runAnimationGroup { context in
             context.duration = Theme.reduceMotion ? DesignTokens.Motion.fast : DesignTokens.Motion.normal
             context.timingFunction = CAMediaTimingFunction(controlPoints: 0, 0, 0, 1)
@@ -149,7 +153,7 @@ final class FlyoutController {
             guard event.keyCode == Self.escapeKeyCode else { return event }
             let consumed = MainActor.assumeIsolated { () -> Bool in
                 guard let self, let current = self.presented else { return false }
-                let consumed = current.kind == .menu || NSApp.keyWindow === current.panel
+                let consumed = NSApp.keyWindow === current.panel
                 self.close()
                 return consumed
             }

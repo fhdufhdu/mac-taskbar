@@ -72,8 +72,17 @@ final class TaskbarStore {
             pinnedNames: names(forPinsNotIn: snapshots))
     }
 
-    /// 버튼을 왼쪽 클릭했을 때의 동작을 지금 상태로 정해 실행합니다.
-    func click(_ item: TaskbarItem) {
+    /// 버튼에 보이는 창을 손쉬운 사용 정보와 함께 돌려줍니다. 순서는 버튼의 창 목록을 따릅니다.
+    func windowInfos(for item: TaskbarItem, on screen: NSScreen) -> [WindowInfo] {
+        let shown = items(for: screen).first { $0.id == item.id }?.windows ?? []
+        let infos = Dictionary(
+            pids(for: item).flatMap { windowsMonitor.windows(pid: $0) }.map { ($0.id, $0) },
+            uniquingKeysWith: { first, _ in first })
+        return shown.compactMap { infos[$0.id] }
+    }
+
+    /// 버튼을 왼쪽 클릭했을 때의 동작을 지금 상태로 정해 실행합니다. 창 플라이아웃을 보여야 하면 `showWindows`를 부릅니다.
+    func click(_ item: TaskbarItem, showWindows: () -> Void) {
         let pids = pids(for: item)
         let allWindows = pids.flatMap { windowsMonitor.windows(pid: $0) }
         let current = currentItem(for: item, pids: pids, allWindows: allWindows)
@@ -90,9 +99,7 @@ final class TaskbarStore {
         case .minimize(let id): window(id).map(AppActions.minimize)
         case .restore(let id): window(id).map(AppActions.restore)
         case .showWindows:
-            // 플라이아웃이 생기기 전까지 포커스 창(없으면 첫 창)을 앞으로 가져옵니다.
-            (current.windows.first(where: \.isFocused) ?? current.windows.first)
-                .flatMap { window($0.id) }.map(AppActions.raise)
+            showWindows()
         }
     }
 

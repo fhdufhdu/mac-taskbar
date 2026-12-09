@@ -33,8 +33,8 @@ struct TaskbarView: View {
                 ForEach(Array(zip(model.items, layout.buttonFrames)), id: \.0.id) { item, frame in
                     TaskbarButtonView(
                         item: item, frame: frame, labelMode: layout.labelMode, sizeClass: layout.sizeClass,
-                        onHoverChange: item.isRunning ? { _ in } : tooltipHover(
-                            owner: item.id, frame: frame, barHeight: layout.barHeight) { item.name })
+                        onHoverChange: hoverHandler(for: item, frame: frame, barHeight: layout.barHeight),
+                        onShowWindows: { showWindows(item, frame: frame, barHeight: layout.barHeight) })
                         .offset(x: frame.minX, y: frame.minY)
                 }
                 Rectangle()
@@ -57,27 +57,62 @@ struct TaskbarView: View {
 
     private static let trashOwner = "trash"
 
-    /// 버튼 위에 포인터가 올라오거나 떠날 때 이름표 열기·닫기를 알리는 함수를 만듭니다.
-    /// `frame`은 작업표시줄 안(왼쪽 위 원점) 좌표이고, 화면 좌표로 바꿔 플라이아웃 기준으로 씁니다.
+    /// 실행 중인 앱은 창이 둘 이상이거나(레이블을 숨기면 하나여도) 포인터를 올릴 때 창 플라이아웃을, 실행 중이 아닌 핀은 이름표를 엽니다.
+    private func hoverHandler(for item: TaskbarItem, frame: CGRect, barHeight: CGFloat) -> (Bool) -> Void {
+        guard item.isRunning else {
+            return tooltipHover(owner: item.id, frame: frame, barHeight: barHeight) { item.name }
+        }
+        let opensPreview = item.windows.count >= 2 || (item.windows.count == 1 && !store.settings.settings.showLabels)
+        guard opensPreview else { return { _ in } }
+        return hover(owner: item.id, frame: frame, barHeight: barHeight, kind: .preview) { screen in
+            WindowsFlyout.makeContent(for: item, store: store, screen: screen, keyboard: false)
+        }
+    }
+
+    /// 창이 둘 이상인 앱을 클릭했을 때 키보드를 쓸 수 있는 창 플라이아웃을 엽니다.
+    private func showWindows(_ item: TaskbarItem, frame: CGRect, barHeight: CGFloat) {
+        guard let place = placement(frame: frame, barHeight: barHeight) else { return }
+        FlyoutController.shared.show(
+            content: WindowsFlyout.makeContent(for: item, store: store, screen: place.screen, keyboard: true),
+            anchor: place.anchor, barTop: place.barTop, on: place.screen, kind: .preview, owner: item.id,
+            takesKeyFocus: true)
+    }
+
     private func tooltipHover(
         owner: String, frame: CGRect, barHeight: CGFloat, text: @escaping @MainActor () -> String
     ) -> (Bool) -> Void {
-        let displayID = model.displayID
+        hover(owner: owner, frame: frame, barHeight: barHeight, kind: .tooltip) { screen in
+            TooltipView(text: text(), maxWidth: TooltipView.maxLabelWidth(on: screen))
+        }
+    }
+
+    /// 버튼 위에 포인터가 올라오거나 떠날 때 플라이아웃 열기·닫기를 알리는 함수를 만듭니다.
+    private func hover(
+        owner: String, frame: CGRect, barHeight: CGFloat, kind: FlyoutKind,
+        content: @escaping @MainActor (NSScreen) -> NSView
+    ) -> (Bool) -> Void {
         return { isInside in
             guard isInside else {
                 FlyoutController.shared.hoverEnded(owner: owner)
                 return
             }
-            guard let screen = NSScreen.screens.first(where: {
-                ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value == displayID
-            }) else { return }
-            let anchor = CGRect(
-                x: screen.frame.minX + frame.minX, y: screen.frame.minY + barHeight - frame.maxY,
-                width: frame.width, height: frame.height)
+            guard let place = placement(frame: frame, barHeight: barHeight) else { return }
             FlyoutController.shared.hoverBegan(
-                owner: owner, anchor: anchor, barTop: screen.frame.minY + barHeight, on: screen
-            ) { TooltipView(text: text(), maxWidth: TooltipView.maxLabelWidth(on: screen)) }
+                owner: owner, anchor: place.anchor, barTop: place.barTop, on: place.screen, kind: kind
+            ) { content(place.screen) }
         }
+    }
+
+    /// `frame`은 작업표시줄 안(왼쪽 위 원점) 좌표이고, 화면 좌표로 바꿔 플라이아웃 기준으로 씁니다.
+    private func placement(frame: CGRect, barHeight: CGFloat) -> (screen: NSScreen, anchor: CGRect, barTop: CGFloat)? {
+        let displayID = model.displayID
+        guard let screen = NSScreen.screens.first(where: {
+            ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value == displayID
+        }) else { return nil }
+        let anchor = CGRect(
+            x: screen.frame.minX + frame.minX, y: screen.frame.minY + barHeight - frame.maxY,
+            width: frame.width, height: frame.height)
+        return (screen, anchor, screen.frame.minY + barHeight)
     }
 
     private var background: some View {
