@@ -95,6 +95,7 @@ final class TaskbarStore {
     /// 버튼을 왼쪽 클릭했을 때의 동작을 지금 상태로 정해 실행합니다.
     func click(_ item: TaskbarItem) {
         let pids = pids(for: item)
+        QuittingApps.shared.unmark(pids)
         let allWindows = pids.flatMap { windowsMonitor.windows(pid: $0) }
         let current = currentItem(for: item, pids: pids, allWindows: allWindows)
         let isHidden = !pids.isEmpty && pids.allSatisfy { NSRunningApplication(processIdentifier: $0)?.isHidden == true }
