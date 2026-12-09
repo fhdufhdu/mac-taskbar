@@ -10,6 +10,7 @@ struct SettingsView: View {
     @State private var accessibilityGranted = AccessibilityPermission.isGranted
     @State private var screenRecordingGranted = ScreenRecordingPermission.isGranted
     @State private var launchAtLogin = LaunchAtLogin.isEnabled
+    @State private var launchAtLoginFailed = false
 
     var body: some View {
         Form {
@@ -49,17 +50,25 @@ struct SettingsView: View {
             Section("일반") {
                 Toggle("로그인 시 실행", isOn: Binding(
                     get: { launchAtLogin },
-                    set: { _ in
-                        LaunchAtLogin.toggle()
+                    set: { newValue in
+                        launchAtLoginFailed = !LaunchAtLogin.set(newValue)
                         launchAtLogin = LaunchAtLogin.isEnabled
                     }
                 ))
+                if launchAtLoginFailed {
+                    Text("로그인 시 실행 설정을 바꾸지 못했습니다.")
+                        .font(.callout)
+                        .foregroundStyle(.red)
+                }
             }
         }
         .formStyle(.grouped)
-        .frame(width: 460, height: 640)
+        .frame(minWidth: 460, idealWidth: 460, minHeight: 360, idealHeight: 640)
         .onAppear(perform: refresh)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            refresh()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
             refresh()
         }
     }
@@ -82,6 +91,7 @@ struct SettingsView: View {
         accessibilityGranted = AccessibilityPermission.isGranted
         screenRecordingGranted = ScreenRecordingPermission.isGranted
         launchAtLogin = LaunchAtLogin.isEnabled
+        launchAtLoginFailed = false
     }
 }
 
@@ -103,8 +113,9 @@ final class SettingsWindowController {
             let hosting = NSHostingController(rootView: SettingsView(store: store, restoreDock: restoreDock))
             let created = NSWindow(contentViewController: hosting)
             created.title = "작업표시줄 설정"
-            created.styleMask = [.titled, .closable, .miniaturizable]
+            created.styleMask = [.titled, .closable, .miniaturizable, .resizable]
             created.isReleasedWhenClosed = false
+            created.contentMinSize = NSSize(width: 460, height: 360)
             created.center()
             window = created
         }

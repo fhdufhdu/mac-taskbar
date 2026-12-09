@@ -10,9 +10,14 @@ enum ScreenRecordingPermission {
         _ = CGRequestScreenCaptureAccess()
     }
 
-    /// 목록에 Taskbar가 나타나도록 권한을 한 번 요청한 뒤 시스템 설정의 화면 기록 항목을 엽니다.
+    private static let requestedKey = "screenRecordingRequested"
+
+    /// 처음 열 때 한 번만 권한을 요청해 목록에 Taskbar가 나타나게 한 뒤, 시스템 설정의 화면 기록 항목을 엽니다.
     static func openSettings() {
-        if !isGranted { request() }
+        if !isGranted, !UserDefaults.standard.bool(forKey: requestedKey) {
+            UserDefaults.standard.set(true, forKey: requestedKey)
+            request()
+        }
         guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") else { return }
         NSWorkspace.shared.open(url)
     }

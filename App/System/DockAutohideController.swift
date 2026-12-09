@@ -27,20 +27,23 @@ final class DockAutohideController {
         restartDock(wait: false)
     }
 
-    /// 저장해 둔 원래 값으로 되돌립니다. 저장된 값이 없고 독 설정이 숨김 값 그대로이면 두 키를 지워 기본 상태로 돌립니다.
-    /// 그 밖에 저장된 값이 없으면 아무것도 하지 않습니다.
+    /// 저장해 둔 원래 값으로 되돌립니다. 저장된 값이 없으면 아무것도 하지 않습니다.
     /// `waitForDock`이 true이면 독 재시작이 끝날 때까지 기다립니다(앱 종료 때 사용).
     func restore(waitForDock: Bool = false) {
-        guard let original = savedOriginal else {
-            if DockAutohide.shouldClearHiddenValues(current: Self.readDockPrefs(), saved: nil) {
-                Self.writeDockPrefs(DockPrefsSnapshot(autohide: nil, autohideDelay: nil))
-                restartDock(wait: waitForDock)
-            }
-            return
-        }
+        guard let original = savedOriginal else { return }
         Self.writeDockPrefs(DockAutohide.restoreValues(original: original))
         restartDock(wait: waitForDock)
         defaults.removeObject(forKey: Self.originalKey)
+    }
+
+    /// "독 복원" 버튼용입니다. 저장된 원래 값이 있으면 그 값으로 되돌리고, 없는데 독 설정이 숨김 값 그대로이면 두 키를 지워 기본 상태로 돌립니다.
+    func emergencyRestore() {
+        if savedOriginal != nil {
+            restore()
+        } else if DockAutohide.shouldClearHiddenValues(current: Self.readDockPrefs(), saved: nil) {
+            Self.writeDockPrefs(DockPrefsSnapshot(autohide: nil, autohideDelay: nil))
+            restartDock(wait: false)
+        }
     }
 
     private var savedOriginal: DockPrefsSnapshot? {

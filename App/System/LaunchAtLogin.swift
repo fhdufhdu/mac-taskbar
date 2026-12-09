@@ -9,19 +9,19 @@ enum LaunchAtLogin {
         SMAppService.mainApp.status == .enabled
     }
 
-    /// 등록 상태를 뒤집습니다. 실패하면 false를 돌려줍니다.
+    /// 로그인 시 실행을 켜거나 끕니다. 실패하면 false를 돌려줍니다.
     @discardableResult
-    static func toggle() -> Bool {
+    static func set(_ enabled: Bool) -> Bool {
         let service = SMAppService.mainApp
         do {
-            if service.status == .enabled {
-                try service.unregister()
-            } else {
+            if enabled {
                 try service.register()
+            } else {
+                try service.unregister()
             }
             return true
         } catch {
-            logger.error("launch-at-login toggle failed: \(error.localizedDescription, privacy: .public)")
+            logger.error("launch-at-login change failed: \(error.localizedDescription, privacy: .public)")
             return false
         }
     }

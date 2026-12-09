@@ -38,7 +38,7 @@ final class TaskbarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private lazy var settingsWindow = SettingsWindowController(store: store) { [weak self] in
         guard let self else { return }
         store.settings.hideDock = false
-        dockController.restore()
+        dockController.emergencyRestore()
     }
     private let settingsItem = NSMenuItem(title: "설정…", action: #selector(openSettings), keyEquivalent: ",")
     private let accessibilityItem = NSMenuItem(
@@ -128,11 +128,6 @@ final class TaskbarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         loginItem.state = LaunchAtLogin.isEnabled ? .on : .off
     }
 
-    func applicationDidBecomeActive(_ notification: Notification) {
-        screenRecordingItem.isHidden = ScreenRecordingPermission.isGranted
-        accessibilityItem.isHidden = AccessibilityPermission.isGranted
-    }
-
     @objc private func openSettings() {
         settingsWindow.show()
     }
@@ -146,6 +141,6 @@ final class TaskbarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func toggleLaunchAtLogin() {
-        if !LaunchAtLogin.toggle() { NSSound.beep() }
+        if !LaunchAtLogin.set(!LaunchAtLogin.isEnabled) { NSSound.beep() }
     }
 }
