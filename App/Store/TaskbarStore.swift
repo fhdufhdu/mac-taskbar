@@ -127,6 +127,11 @@ final class TaskbarStore {
             windows: windows, badge: item.badge)
     }
 
+    /// 실행 중인 모든 앱 버튼의 id입니다. 화면 설정과 상관없습니다.
+    var runningItemIDs: Set<String> {
+        Set(runningApps.map { $0.bundleIdentifier ?? "pid:\($0.pid)" })
+    }
+
     /// 버튼에 속한 실행 중인 프로세스입니다.
     func pids(for item: TaskbarItem) -> [Int32] {
         if item.id.hasPrefix("pid:"), let pid = Int32(item.id.dropFirst(4)) {

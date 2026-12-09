@@ -151,14 +151,14 @@ final class WindowsFlyoutModel {
 
     /// 포인터가 `window`의 카드나 행 위에 올라오거나 벗어났을 때 부릅니다. 올라와 있는 동안 W는 그 창을 닫고 Q는 앱을 종료합니다.
     func hoverChanged(_ isInside: Bool, window: WindowInfo) {
-        let owner = "window:\(window.id)"
+        let keyOwner = "window:\(window.id)"
         guard isInside else {
-            HoverKeyTap.shared.leave(owner: owner)
+            HoverKeyTap.shared.leave(owner: keyOwner)
             return
         }
-        guard let rect = host?.window?.frame else { return }
+        guard let rect = FlyoutController.shared.finalFrame(owner: owner) else { return }
         let pids = Set(windows.map(\.pid))
-        HoverKeyTap.shared.enter(.init(owner: owner, kind: .previewWindow, rect: rect) { [weak self] action in
+        HoverKeyTap.shared.enter(.init(owner: keyOwner, kind: .previewWindow, rect: rect) { [weak self] action in
             switch action {
             case .closeWindow: self?.close(window)
             case .quitApp: pids.forEach { AppActions.quit(pid: $0, force: false) }

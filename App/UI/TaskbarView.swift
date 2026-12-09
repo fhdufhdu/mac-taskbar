@@ -117,9 +117,16 @@ final class ScreenModel {
             pendingMenuGuard = pending
             Task { @MainActor [weak self] in
                 let element = await NewWindowMenu.lookup(pid: pid)
-                guard let self, request == menuRequest, !pending.isCancelled else { return }
-                pending.finish()
-                pendingMenuGuard = nil
+                guard let self else {
+                    pending.finish()
+                    return
+                }
+                // 이 요청이 아직 현재 요청이면(취소됐더라도) 감시를 끝냅니다. 새 요청이 왔으면 그쪽에서 이미 끝냈습니다.
+                if request == menuRequest {
+                    pending.finish()
+                    pendingMenuGuard = nil
+                }
+                guard request == menuRequest, !pending.isCancelled else { return }
                 guard let layout = self.layout, let index = items.firstIndex(where: { $0.id == owner }),
                       layout.buttonFrames.indices.contains(index) else { return }
                 presentMenu(
@@ -146,10 +153,11 @@ final class ScreenModel {
         }
     }
 
-    func apply(items newItems: [TaskbarItem], layout newLayout: LayoutResult) {
+    /// `runningIDs`는 화면과 상관없이 실행 중인 모든 앱 버튼의 id입니다.
+    func apply(items newItems: [TaskbarItem], layout newLayout: LayoutResult, runningIDs: Set<String>) {
         if items != newItems { items = newItems }
         if layout != newLayout { layout = newLayout }
-        HoverKeyTap.shared.clearButtonTarget(unlessRunning: Set(newItems.filter(\.isRunning).map(\.id)))
+        HoverKeyTap.shared.clearButtonTarget(unlessRunning: runningIDs)
         if let drag {
             let index = newItems.firstIndex { $0.id == drag.id }
             let frame = index.flatMap { newLayout.buttonFrames.indices.contains($0) ? newLayout.buttonFrames[$0] : nil }

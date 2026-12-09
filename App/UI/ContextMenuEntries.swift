@@ -5,7 +5,7 @@ import TaskbarCore
 @MainActor
 enum ContextMenuEntries {
     /// `newWindow`는 앱 메뉴 막대에서 찾은 ⌘N 항목입니다. nil이면 "새 창"을 넣지 않습니다.
-    static func app(_ item: TaskbarItem, store: TaskbarStore, newWindow: AXElement?) -> [MenuEntry] {
+    static func app(_ item: TaskbarItem, store: TaskbarStore, newWindow: NewWindowMenu.Item?) -> [MenuEntry] {
         item.isRunning ? runningEntries(item, store: store, newWindow: newWindow) : pinnedEntries(item, store: store)
     }
 
@@ -27,7 +27,7 @@ enum ContextMenuEntries {
         ]
     }
 
-    private static func runningEntries(_ item: TaskbarItem, store: TaskbarStore, newWindow: AXElement?) -> [MenuEntry] {
+    private static func runningEntries(_ item: TaskbarItem, store: TaskbarStore, newWindow: NewWindowMenu.Item?) -> [MenuEntry] {
         let pids = store.pids(for: item)
         let infos = store.allWindowInfos(for: item)
         let infosByID = Dictionary(infos.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -42,10 +42,10 @@ enum ContextMenuEntries {
         }
         if !item.windows.isEmpty { entries.append(.separator) }
 
-        if let pid = infos.first?.pid ?? pids.first, let newWindow {
+        if let newWindow {
             entries.append(.item(MenuItem(
                 title: "새 창", leadingSymbol: "plus.rectangle.on.rectangle",
-                action: { AppActions.press(newWindow, pid: pid) })))
+                action: { AppActions.press(newWindow.element, pid: newWindow.pid) })))
         }
         entries.append(.item(MenuItem(title: "기본 창 표시", action: {
             showMainWindow(pid: infos.first?.pid ?? pids.first, windows: infos)

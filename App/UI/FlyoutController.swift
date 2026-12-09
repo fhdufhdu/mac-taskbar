@@ -96,6 +96,12 @@ final class FlyoutController {
         if isOpen(owner: owner) { close() }
     }
 
+    /// owner의 플라이아웃 패널이 애니메이션을 마친 뒤 놓일 프레임입니다.
+    func finalFrame(owner: String) -> CGRect? {
+        guard let current = presented, current.owner == owner else { return nil }
+        return current.chrome.panelFrame(forCardFrame: current.cardFrame)
+    }
+
     /// owner의 플라이아웃 내용 크기가 바뀐 뒤 패널 크기와 자리를 새 크기에 맞춥니다.
     func refit(owner: String) {
         guard let current = presented, current.owner == owner else { return }
