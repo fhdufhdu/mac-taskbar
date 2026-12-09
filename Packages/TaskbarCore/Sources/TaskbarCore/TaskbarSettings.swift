@@ -10,6 +10,11 @@ public enum SmallButtons: String, Codable, Sendable {
     case never, whenFull, always
 }
 
+/// 앱 전체의 모양이다. `system`은 시스템 설정을 따른다.
+public enum AppearanceMode: String, Codable, Sendable {
+    case system, light, dark
+}
+
 /// 사용자가 바꿀 수 있는 설정 값이다. 저장된 JSON에 없는 키는 기본값으로 읽는다.
 public struct TaskbarSettings: Codable, Equatable, Sendable {
     public var hideDock: Bool
@@ -22,8 +27,15 @@ public struct TaskbarSettings: Codable, Equatable, Sendable {
         didSet { previewDelayMs = Self.clampedDelay(previewDelayMs) }
     }
 
+    /// 포인터가 버튼과 미리보기를 모두 벗어난 뒤 미리보기가 닫히기까지의 시간(밀리초)이다. `previewDelayRange` 안으로 맞춘다.
+    public var previewCloseDelayMs: Int {
+        didSet { previewCloseDelayMs = Self.clampedDelay(previewCloseDelayMs) }
+    }
+    public var appearance: AppearanceMode
+
     public static let previewDelayRange = 0...2000
     public static let defaultPreviewDelayMs = 500
+    public static let defaultPreviewCloseDelayMs = 300
 
     private static func clampedDelay(_ value: Int) -> Int {
         min(max(value, previewDelayRange.lowerBound), previewDelayRange.upperBound)
@@ -35,7 +47,9 @@ public struct TaskbarSettings: Codable, Equatable, Sendable {
         alignment: Alignment = .leading,
         showLabels: Bool = true,
         smallButtons: SmallButtons = .never,
-        previewDelayMs: Int = TaskbarSettings.defaultPreviewDelayMs
+        previewDelayMs: Int = TaskbarSettings.defaultPreviewDelayMs,
+        previewCloseDelayMs: Int = TaskbarSettings.defaultPreviewCloseDelayMs,
+        appearance: AppearanceMode = .system
     ) {
         self.hideDock = hideDock
         self.showOnlyOwnScreenWindows = showOnlyOwnScreenWindows
@@ -43,6 +57,8 @@ public struct TaskbarSettings: Codable, Equatable, Sendable {
         self.showLabels = showLabels
         self.smallButtons = smallButtons
         self.previewDelayMs = Self.clampedDelay(previewDelayMs)
+        self.previewCloseDelayMs = Self.clampedDelay(previewCloseDelayMs)
+        self.appearance = appearance
     }
 
     public init(from decoder: any Decoder) throws {
@@ -56,5 +72,8 @@ public struct TaskbarSettings: Codable, Equatable, Sendable {
         smallButtons = try container.decodeIfPresent(SmallButtons.self, forKey: .smallButtons) ?? defaults.smallButtons
         previewDelayMs = Self.clampedDelay(
             try container.decodeIfPresent(Int.self, forKey: .previewDelayMs) ?? defaults.previewDelayMs)
+        previewCloseDelayMs = Self.clampedDelay(
+            try container.decodeIfPresent(Int.self, forKey: .previewCloseDelayMs) ?? defaults.previewCloseDelayMs)
+        appearance = (try? container.decodeIfPresent(AppearanceMode.self, forKey: .appearance)) ?? defaults.appearance
     }
 }

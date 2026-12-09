@@ -13,18 +13,8 @@ struct SettingsView: View {
     @State private var launchAtLogin = LaunchAtLogin.isEnabled
     @State private var launchAtLoginFailed = false
     @State private var loginToggleID = 0
-    @State private var delayText = ""
-    @FocusState private var delayFocused: Bool
 
     private static let loginFailureMessage = "로그인 시 실행 설정을 바꾸지 못했습니다."
-
-    /// 입력한 숫자를 0~2000으로 맞춰 저장하고, 칸에도 맞춘 값을 보여 줍니다. Int 범위를 넘는 숫자는 2000으로 봅니다.
-    private func commitDelay() {
-        if !delayText.isEmpty {
-            store.settings.previewDelayMs = Int(delayText) ?? TaskbarSettings.previewDelayRange.upperBound
-        }
-        delayText = String(store.settings.previewDelayMs)
-    }
 
     var body: some View {
         Form {
@@ -37,6 +27,12 @@ struct SettingsView: View {
                 }
             }
             Section("작업표시줄") {
+                Picker("모양", selection: $store.settings.appearance) {
+                    Text("시스템").tag(AppearanceMode.system)
+                    Text("라이트").tag(AppearanceMode.light)
+                    Text("다크").tag(AppearanceMode.dark)
+                }
+                .pickerStyle(.segmented)
                 Picker("버튼 정렬", selection: $store.settings.alignment) {
                     Text("왼쪽").tag(Alignment.leading)
                     Text("가운데").tag(Alignment.center)
@@ -47,31 +43,8 @@ struct SettingsView: View {
                     Text("작업표시줄이 가득 찼을 때").tag(SmallButtons.whenFull)
                     Text("항상").tag(SmallButtons.always)
                 }
-                LabeledContent {
-                    HStack(spacing: 4) {
-                        TextField("미리보기 표시 지연", text: $delayText)
-                            .labelsHidden()
-                            .multilineTextAlignment(.trailing)
-                            .frame(width: 64)
-                            .focused($delayFocused)
-                            .onSubmit(commitDelay)
-                            .onChange(of: delayText) { _, text in
-                                let digits = text.filter(\.isASCII).filter(\.isNumber)
-                                if digits != text { delayText = digits }
-                            }
-                            .onChange(of: delayFocused) { _, focused in
-                                if !focused { commitDelay() }
-                            }
-                            .accessibilityLabel("미리보기 표시 지연")
-                            .accessibilityHint("밀리초, 0에서 2000")
-                        Text("ms")
-                            .foregroundStyle(.secondary)
-                            .accessibilityHidden(true)
-                    }
-                } label: {
-                    Text("미리보기 표시 지연")
-                        .accessibilityHidden(true)
-                }
+                DelayField(title: "미리보기 표시 지연", value: $store.settings.previewDelayMs, isOwnWindow: isOwnWindow)
+                DelayField(title: "미리보기 닫힘 지연", value: $store.settings.previewCloseDelayMs, isOwnWindow: isOwnWindow)
                 Toggle("자기 화면에 있는 창만 표시", isOn: $store.settings.showOnlyOwnScreenWindows)
             }
             Section("권한") {
@@ -114,18 +87,12 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .frame(minWidth: 460, idealWidth: 460, minHeight: 360, idealHeight: 640)
-        .onAppear {
-            refresh()
-            delayText = String(store.settings.previewDelayMs)
-        }
+        .onAppear(perform: refresh)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             refresh()
         }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { notification in
             if isOwnWindow(notification) { refresh() }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { notification in
-            if isOwnWindow(notification) { commitDelay() }
         }
     }
 
@@ -148,6 +115,56 @@ struct SettingsView: View {
         screenRecordingGranted = ScreenRecordingPermission.isGranted
         launchAtLogin = LaunchAtLogin.isEnabled
         launchAtLoginFailed = false
+    }
+}
+
+/// 밀리초 정수 입력 칸입니다. 입력은 숫자만 받고, Return·포커스 이동·설정 창 닫힘 때 0~2000으로 맞춰 저장합니다.
+private struct DelayField: View {
+    let title: String
+    @Binding var value: Int
+    let isOwnWindow: (Notification) -> Bool
+
+    @State private var text = ""
+    @FocusState private var focused: Bool
+
+    /// 입력한 숫자를 저장하고, 칸에도 맞춘 값을 보여 줍니다. Int 범위를 넘는 숫자는 상한으로 봅니다.
+    private func commit() {
+        if !text.isEmpty {
+            value = Int(text) ?? TaskbarSettings.previewDelayRange.upperBound
+        }
+        text = String(value)
+    }
+
+    var body: some View {
+        LabeledContent {
+            HStack(spacing: 4) {
+                TextField(title, text: $text)
+                    .labelsHidden()
+                    .multilineTextAlignment(.trailing)
+                    .frame(width: 64)
+                    .focused($focused)
+                    .onSubmit(commit)
+                    .onChange(of: text) { _, newText in
+                        let digits = newText.filter(\.isASCII).filter(\.isNumber)
+                        if digits != newText { text = digits }
+                    }
+                    .onChange(of: focused) { _, isFocused in
+                        if !isFocused { commit() }
+                    }
+                    .accessibilityLabel(title)
+                    .accessibilityHint("밀리초, 0에서 2000")
+                Text("ms")
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
+        } label: {
+            Text(title)
+                .accessibilityHidden(true)
+        }
+        .onAppear { text = String(value) }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { notification in
+            if isOwnWindow(notification) { commit() }
+        }
     }
 }
 

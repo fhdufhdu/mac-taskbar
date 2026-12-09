@@ -46,6 +46,9 @@ final class FlyoutController {
     @ObservationIgnored private var globalClickMonitor: Any?
     @ObservationIgnored private var activationObserver: (any NSObjectProtocol)?
 
+    /// 미리보기가 닫히기까지 기다리는 시간(초)을 돌려주는 함수입니다. 설정값을 읽는 쪽이 채웁니다.
+    var previewCloseDelay: () -> TimeInterval = { DesignTokens.Motion.closeDelay }
+
     private init() {}
 
     func isOpen(owner: String) -> Bool { presented?.owner == owner }
@@ -217,12 +220,12 @@ final class FlyoutController {
         }
     }
 
-    /// 포인터가 owner의 버튼을 떠났을 때 부릅니다. 열기 예약을 취소하고, 열려 있으면 300ms 뒤 닫습니다.
+    /// 포인터가 owner의 버튼을 떠났을 때 부릅니다. 열기 예약을 취소하고, 열려 있으면 닫기를 예약합니다.
     func hoverEnded(owner: String) {
         guard presented?.kind != .menu else { return }
         let exit = hover.exit(owner, open: presented?.owner)
         if exit.cancelsPending { openTask?.cancel() }
-        if exit.schedulesClose { scheduleClose() }
+        if exit.schedulesClose { scheduleClose(leavingButton: true) }
     }
 
     private func flyoutHoverChanged(_ inside: Bool) {
@@ -230,10 +233,17 @@ final class FlyoutController {
         if inside { closeTask?.cancel() } else { scheduleClose() }
     }
 
-    private func scheduleClose() {
+    /// 열려 있는 플라이아웃의 닫기를 예약합니다. 미리보기는 설정한 시간을, 이름표는 `closeDelay`를 기다립니다.
+    /// 버튼을 떠나 미리보기로 옮겨 가는 동안(8pt 간격) 닫히지 않도록, 버튼을 떠난 경우에는 `Motion.fast` 이상 기다립니다.
+    private func scheduleClose(leavingButton: Bool = false) {
         closeTask?.cancel()
+        var delay = DesignTokens.Motion.closeDelay
+        if presented?.kind == .preview {
+            delay = previewCloseDelay()
+            if leavingButton { delay = max(delay, DesignTokens.Motion.fast) }
+        }
         closeTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(DesignTokens.Motion.closeDelay))
+            try? await Task.sleep(for: .seconds(delay))
             guard !Task.isCancelled else { return }
             self?.close()
         }

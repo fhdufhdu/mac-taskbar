@@ -86,6 +86,8 @@ final class TaskbarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         panelController.start()
         windowAvoider.start()
         trackHideDock()
+        trackAppearance()
+        FlyoutController.shared.previewCloseDelay = { [store] in Double(store.settings.previewCloseDelayMs) / 1000 }
         installTerminationSignalHandler()
         Self.logger.info("launch finished, status item installed")
     }
@@ -98,6 +100,16 @@ final class TaskbarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
             Task { @MainActor in self?.trackHideDock() }
         }
         if hide { dockController.apply() } else { dockController.restore() }
+    }
+
+    /// 모양 설정이 바뀔 때마다 앱 외형에 반영합니다. 처음 호출할 때도 현재 설정을 반영합니다.
+    private func trackAppearance() {
+        let mode = withObservationTracking {
+            store.settings.appearance
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.trackAppearance() }
+        }
+        Theme.apply(mode)
     }
 
     /// SIGTERM을 일반 종료 경로로 보내 독을 되돌린 뒤 끝냅니다.
