@@ -21,6 +21,8 @@ final class TaskbarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private static let logger = Logger(subsystem: "app.taskbar.Taskbar", category: "app")
     private var statusItem: NSStatusItem?
     private let store = SettingsStore()
+    private lazy var taskbarStore = TaskbarStore(settings: store)
+    private lazy var panelController = TaskbarPanelController(store: taskbarStore)
     private let settingsItem = NSMenuItem(title: "설정…", action: nil, keyEquivalent: ",")
     private let accessibilityItem = NSMenuItem(
         title: "손쉬운 사용 권한 열기", action: #selector(openAccessibilitySettings), keyEquivalent: "")
@@ -56,6 +58,8 @@ final class TaskbarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !AccessibilityPermission.isGranted {
             AccessibilityPermission.request()
         }
+        taskbarStore.start()
+        panelController.start()
         Self.logger.info("launch finished, status item installed")
     }
 

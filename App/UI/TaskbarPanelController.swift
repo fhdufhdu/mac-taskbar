@@ -1,0 +1,131 @@
+import AppKit
+import Observation
+import OSLog
+import SwiftUI
+import TaskbarCore
+
+/// 키 창이 되지 않는 작업표시줄 패널입니다.
+private final class TaskbarPanel: NSPanel {
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
+}
+
+private final class TaskbarHostingView: NSHostingView<TaskbarView> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
+/// 모니터마다 화면 아래쪽에 작업표시줄 패널을 하나씩 만들고, 화면 구성이 바뀌면 따라갑니다.
+@MainActor
+final class TaskbarPanelController {
+    private static let logger = Logger(subsystem: "app.taskbar.Taskbar", category: "panels")
+    private static let labelFont = NSFont.systemFont(ofSize: 12)
+
+    private let store: TaskbarStore
+    private var models: [CGDirectDisplayID: ScreenModel] = [:]
+    private var reservations: [CGDirectDisplayID: CGFloat] = [:]
+    private var screenObserver: (any NSObjectProtocol)?
+
+    private(set) var panels: [CGDirectDisplayID: NSPanel] = [:]
+    /// 화면별 막대 높이가 바뀔 때마다 부릅니다.
+    var onReservationChange: (([CGDirectDisplayID: CGFloat]) -> Void)?
+
+    init(store: TaskbarStore) {
+        self.store = store
+    }
+
+    func start() {
+        screenObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.syncPanels()
+                self?.refresh()
+            }
+        }
+        syncPanels()
+        track()
+    }
+
+    /// 화면 목록에 맞춰 패널을 만들고 지웁니다.
+    private func syncPanels() {
+        let screens = Dictionary(NSScreen.screens.compactMap { screen in displayID(of: screen).map { ($0, screen) } },
+                                 uniquingKeysWith: { first, _ in first })
+        let removed = panels.keys.filter { screens[$0] == nil }
+        for id in removed {
+            panels[id]?.orderOut(nil)
+            panels[id] = nil
+            models[id] = nil
+            reservations[id] = nil
+        }
+        var created = 0
+        for (id, screen) in screens where panels[id] == nil {
+            let model = ScreenModel()
+            models[id] = model
+            panels[id] = makePanel(for: screen, model: model)
+            created += 1
+        }
+        Self.logger.info("panels synced: created \(created), removed \(removed.count), total \(self.panels.count)")
+    }
+
+    private func makePanel(for screen: NSScreen, model: ScreenModel) -> NSPanel {
+        let panel = TaskbarPanel(
+            contentRect: NSRect(x: screen.frame.minX, y: screen.frame.minY, width: screen.frame.width,
+                                height: DesignTokens.taskbarHeight),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false)
+        panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.dockWindow)))
+        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenNone]
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = false
+        panel.hidesOnDeactivate = false
+        panel.isReleasedWhenClosed = false
+        let hosting = TaskbarHostingView(rootView: TaskbarView(store: store, model: model))
+        hosting.sizingOptions = []
+        panel.contentView = hosting
+        panel.orderFrontRegardless()
+        return panel
+    }
+
+    /// `refresh()`가 읽은 관찰 값이 바뀌면 다시 계산합니다.
+    private func track() {
+        withObservationTracking {
+            refresh()
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.track() }
+        }
+    }
+
+    private func refresh() {
+        var heights: [CGDirectDisplayID: CGFloat] = [:]
+        for screen in NSScreen.screens {
+            guard let id = displayID(of: screen), let panel = panels[id], let model = models[id] else { continue }
+            let items = store.items(for: screen)
+            let result = TaskbarLayout.layout(LayoutInput(
+                barWidth: screen.frame.width,
+                labelWidths: items.map(labelWidth),
+                settings: store.settings.settings,
+                previousSizeClass: model.layout?.sizeClass ?? .regular))
+            model.apply(items: items, layout: result)
+            let frame = NSRect(x: screen.frame.minX, y: screen.frame.minY, width: screen.frame.width,
+                               height: result.barHeight)
+            if panel.frame != frame { panel.setFrame(frame, display: true) }
+            heights[id] = result.barHeight
+        }
+        if heights != reservations {
+            reservations = heights
+            onReservationChange?(heights)
+        }
+    }
+
+    /// 실행 중이 아닌 버튼은 레이블을 그리지 않으므로 nil입니다.
+    private func labelWidth(for item: TaskbarItem) -> CGFloat? {
+        guard item.isRunning else { return nil }
+        return ceil((item.label as NSString).size(withAttributes: [.font: Self.labelFont]).width)
+    }
+
+    private func displayID(of screen: NSScreen) -> CGDirectDisplayID? {
+        (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
+    }
+}

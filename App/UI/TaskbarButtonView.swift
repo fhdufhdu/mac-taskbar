@@ -1,0 +1,155 @@
+import SwiftUI
+import TaskbarCore
+
+/// 앱 하나를 나타내는 버튼입니다. 채움, 테두리, 표시 막대, 배지로 앱 상태를 그립니다.
+struct TaskbarButtonView: View {
+    @Environment(TaskbarStore.self) private var store
+    let item: TaskbarItem
+    let frame: CGRect
+    let labelMode: LabelMode
+    let sizeClass: SizeClass
+    @State private var isHovering = false
+    @State private var isPressed = false
+
+    private var isCompact: Bool { sizeClass == .compact }
+    private var iconSize: CGFloat { isCompact ? DesignTokens.iconSizeCompact : DesignTokens.iconSize }
+    private var minWidth: CGFloat { isCompact ? DesignTokens.buttonMinWidthCompact : DesignTokens.buttonMinWidth }
+    private var paddingX: CGFloat { isCompact ? DesignTokens.buttonPaddingXCompact : DesignTokens.buttonPaddingX }
+    private var showsLabel: Bool { labelMode != .hidden && item.isRunning && frame.width > minWidth }
+
+    var body: some View {
+        let _ = store.accessibilityRevision
+        ZStack(alignment: .bottom) {
+            background
+            content
+            if item.isRunning { indicator }
+        }
+        .frame(width: frame.width, height: frame.height)
+        .contentShape(Rectangle())
+        .onHover { isHovering = $0 }
+        .gesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { _ in isPressed = true }
+                .onEnded { _ in isPressed = false })
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityText)
+        .accessibilityAddTraits(.isButton)
+    }
+
+    private var fillColor: Color {
+        if isPressed { return Theme.swiftUIColor(DesignTokens.buttonPressed) }
+        switch (item.isFrontmost, isHovering) {
+        case (true, true): return Theme.swiftUIColor(DesignTokens.buttonActiveHover)
+        case (true, false): return Theme.swiftUIColor(DesignTokens.buttonActive)
+        case (false, true): return Theme.swiftUIColor(DesignTokens.buttonHover)
+        case (false, false): return .clear
+        }
+    }
+
+    private var background: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: DesignTokens.radiusSm).fill(fillColor)
+            if item.isFrontmost {
+                RoundedRectangle(cornerRadius: DesignTokens.radiusSm)
+                    .strokeBorder(Theme.swiftUIStroke(DesignTokens.buttonStroke), lineWidth: 1)
+            }
+        }
+        .animation(motion(DesignTokens.Motion.fast), value: fillColor)
+    }
+
+    private var content: some View {
+        HStack(spacing: DesignTokens.space8) {
+            icon
+            if showsLabel {
+                Text(item.label)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.swiftUIColor(DesignTokens.textPrimary))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .padding(.horizontal, showsLabel ? paddingX : 0)
+        .frame(width: frame.width, height: frame.height, alignment: showsLabel ? .leading : .center)
+    }
+
+    private var icon: some View {
+        Image(nsImage: store.icon(for: item))
+            .resizable()
+            .interpolation(.high)
+            .frame(width: iconSize, height: iconSize)
+            .scaleEffect(isPressed ? 0.9 : 1)
+            .animation(motion(DesignTokens.Motion.fast), value: isPressed)
+            .overlay(alignment: .topLeading) {
+                if let badge = item.badge {
+                    BadgeView(value: badge, isCompact: isCompact, iconSize: iconSize)
+                }
+            }
+    }
+
+    private var indicator: some View {
+        Capsule()
+            .fill(Theme.swiftUIColor(item.isFrontmost ? DesignTokens.accent : DesignTokens.indicatorRest))
+            .frame(
+                width: item.isFrontmost ? DesignTokens.indicatorWidthActive : DesignTokens.indicatorWidthRest,
+                height: DesignTokens.indicatorHeight)
+            .padding(.bottom, DesignTokens.space2)
+            .animation(motion(DesignTokens.Motion.normal), value: item.isFrontmost)
+    }
+
+    private func motion(_ duration: Double) -> Animation? {
+        Theme.reduceMotion ? nil : .easeOut(duration: duration)
+    }
+
+    private var accessibilityText: String {
+        var parts = [item.name]
+        if item.isRunning, item.label != item.name { parts.append(item.label) }
+        if item.isFrontmost { parts.append("맨 앞") }
+        if let badge = item.badge {
+            parts.append(Int(badge).map { "알림 \($0)개" } ?? "알림 있음")
+        }
+        if !item.isRunning { parts.append("실행 안 함") }
+        return parts.joined(separator: ", ")
+    }
+}
+
+/// 아이콘 오른쪽 위에 겹치는 알림 배지입니다. 숫자가 아니면 점으로 그립니다.
+private struct BadgeView: View {
+    let value: String
+    let isCompact: Bool
+    let iconSize: CGFloat
+
+    private var number: String? {
+        Int(value).map { $0 > 99 ? "99+" : String($0) }
+    }
+
+    private var ring: CGFloat { isCompact ? 1 : 2 }
+
+    var body: some View {
+        Group {
+            if let number {
+                Text(number)
+                    .font(.system(size: isCompact ? 8 : 10, weight: .bold))
+                    .foregroundStyle(Theme.swiftUIColor(DesignTokens.badgeFg))
+                    .padding(.horizontal, isCompact ? 3 : 4)
+                    .frame(minWidth: isCompact ? 12 : DesignTokens.badgeSize,
+                           minHeight: isCompact ? 12 : DesignTokens.badgeSize)
+                    .background(Capsule().fill(Theme.swiftUIColor(DesignTokens.badgeBg)))
+            } else {
+                Circle().fill(Theme.swiftUIColor(DesignTokens.badgeBg)).frame(width: 8, height: 8)
+            }
+        }
+        .padding(ring)
+        .background(Capsule().fill(Theme.swiftUIColor(DesignTokens.taskbarBgSolid)))
+        .offset(x: offsetX - ring, y: offsetY - ring)
+        .fixedSize()
+    }
+
+    private var offsetX: CGFloat {
+        number == nil ? iconSize - 6 : iconSize - (isCompact ? 5 : 9)
+    }
+
+    private var offsetY: CGFloat {
+        number == nil ? -2 : (isCompact ? -4 : -5)
+    }
+}
