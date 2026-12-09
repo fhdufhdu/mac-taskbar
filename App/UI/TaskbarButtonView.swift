@@ -30,10 +30,15 @@ struct TaskbarButtonView: View {
         .gesture(
             DragGesture(minimumDistance: 0)
                 .onChanged { _ in isPressed = true }
-                .onEnded { _ in isPressed = false })
+                .onEnded { value in
+                    isPressed = false
+                    let inside = CGRect(origin: .zero, size: frame.size).contains(value.location)
+                    if inside { store.click(item) }
+                })
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
         .accessibilityAddTraits(.isButton)
+        .accessibilityAction { store.click(item) }
     }
 
     private var fillColor: Color {

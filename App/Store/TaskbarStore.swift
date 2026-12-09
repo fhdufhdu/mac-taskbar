@@ -72,6 +72,44 @@ final class TaskbarStore {
             pinnedNames: names(forPinsNotIn: snapshots))
     }
 
+    /// 버튼을 왼쪽 클릭했을 때의 동작을 지금 상태로 정해 실행합니다.
+    func click(_ item: TaskbarItem) {
+        let pids = pids(for: item)
+        let windows = pids.flatMap { windowsMonitor.windows(pid: $0) }
+        let shown = Set(item.windows.map(\.id))
+        let current = TaskbarItem(
+            id: item.id, name: item.name, label: item.label, isPinned: item.isPinned,
+            isRunning: !pids.isEmpty,
+            isFrontmost: pids.contains { NSRunningApplication(processIdentifier: $0)?.isActive == true },
+            windows: windows.filter { shown.contains($0.id) }.map {
+                WindowSummary(id: $0.id, title: $0.title, isMinimized: $0.isMinimized, isFocused: $0.isFocused, frame: $0.frame)
+            },
+            badge: item.badge)
+        let isHidden = !pids.isEmpty && pids.allSatisfy { NSRunningApplication(processIdentifier: $0)?.isHidden == true }
+        func window(_ id: String) -> WindowInfo? { windows.first { $0.id == id } }
+
+        switch ClickAction.decide(for: current, isHidden: isHidden) {
+        case .launch: AppActions.launch(bundleID: item.id)
+        case .unhide: AppActions.unhide(pids: pids)
+        case .activateApp: pids.first.map { AppActions.showMainWindow(pid: $0, hasWindows: false) }
+        case .raise(let id): window(id).map(AppActions.raise)
+        case .minimize(let id): window(id).map(AppActions.minimize)
+        case .restore(let id): window(id).map(AppActions.restore)
+        case .showWindows:
+            // 플라이아웃이 생기기 전까지 포커스 창(없으면 첫 창)을 앞으로 가져옵니다.
+            (current.windows.first(where: \.isFocused) ?? current.windows.first)
+                .flatMap { window($0.id) }.map(AppActions.raise)
+        }
+    }
+
+    /// 버튼에 속한 실행 중인 프로세스입니다.
+    private func pids(for item: TaskbarItem) -> [Int32] {
+        if item.id.hasPrefix("pid:"), let pid = Int32(item.id.dropFirst(4)) {
+            return runningApps.contains { $0.pid == pid } ? [pid] : []
+        }
+        return runningApps.filter { $0.bundleIdentifier == item.id }.map(\.pid)
+    }
+
     func icon(for item: TaskbarItem) -> NSImage {
         if let cached = icons[item.id] { return cached }
         let icon = NSWorkspace.shared.icon(forFile: appURL(for: item.id)?.path ?? "")
