@@ -8,6 +8,7 @@ final class TaskbarStore {
     private static let pinsKey = "pins"
 
     let settings: SettingsStore
+    let trash = TrashService()
     var pins: PinList {
         didSet { savePins() }
     }
@@ -20,6 +21,7 @@ final class TaskbarStore {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let appsMonitor = RunningAppsMonitor()
     @ObservationIgnored private let windowsMonitor = WindowsMonitor()
+    @ObservationIgnored private let badgeReader = DockBadgeReader()
     @ObservationIgnored private var runningApps: [RunningApp] = []
     /// 앱을 처음 본 순서입니다. 앱을 실행하는 동안 유지합니다.
     @ObservationIgnored private var launchOrders: [Int32: Int] = [:]
@@ -47,6 +49,14 @@ final class TaskbarStore {
             forName: Theme.accessibilityDidChange, object: nil, queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.accessibilityRevision += 1 }
+        }
+        trash.start()
+        badgeReader.start { [weak self] urlBadges in
+            var byBundleID: [String: String] = [:]
+            for (url, label) in urlBadges {
+                if let id = Bundle(url: url)?.bundleIdentifier { byBundleID[id] = label }
+            }
+            self?.badges = byBundleID
         }
         windowsMonitor.onChange = { [weak self] in self?.rebuildSnapshots() }
         windowsMonitor.start(apps: { [weak self] in self?.runningApps ?? [] }, onChange: { _ in })

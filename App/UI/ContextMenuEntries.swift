@@ -10,9 +10,9 @@ enum ContextMenuEntries {
 
     static func trash(store: TaskbarStore) -> [MenuEntry] {
         [
-            .item(MenuItem(title: "열기", action: { AppActions.openTrash() })),
+            .item(MenuItem(title: "열기", action: { store.trash.openTrash() })),
             .separator,
-            .item(MenuItem(title: "휴지통 비우기", action: { AppActions.emptyTrash() })),
+            .item(MenuItem(title: "휴지통 비우기", isEnabled: store.trash.canEmpty, action: { store.trash.emptyTrash() })),
         ]
     }
 

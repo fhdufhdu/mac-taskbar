@@ -11,23 +11,40 @@ struct TrashButtonView: View {
     /// 우클릭이나 Control+클릭으로 우클릭 메뉴를 엽니다.
     let onContextMenu: () -> Void
     @State private var isHovering = false
+    @State private var isDropTargeted = false
 
     /// 포인터가 올라와 있거나 휴지통 우클릭 메뉴가 열려 있으면 호버 모양을 냅니다.
     private var showsHover: Bool { isHovering || FlyoutController.shared.menuOwner == ScreenModel.trashOwner }
+
+    private var backgroundColor: Color {
+        if isDropTargeted { return Theme.swiftUIColor(DesignTokens.accentSubtle) }
+        return showsHover ? Theme.swiftUIColor(DesignTokens.buttonHover) : .clear
+    }
 
     var body: some View {
         let _ = store.accessibilityRevision
         ZStack {
             RoundedRectangle(cornerRadius: DesignTokens.radiusSm)
-                .fill(showsHover ? Theme.swiftUIColor(DesignTokens.buttonHover) : .clear)
+                .fill(backgroundColor)
                 .animation(Theme.reduceMotion ? nil : .easeOut(duration: DesignTokens.Motion.fast), value: showsHover)
-            Image(systemName: "trash")
+            if isDropTargeted {
+                RoundedRectangle(cornerRadius: DesignTokens.radiusSm)
+                    .strokeBorder(Theme.swiftUIColor(DesignTokens.accent), lineWidth: 1)
+            }
+            Image(systemName: store.trash.symbolName)
                 .font(.system(size: DesignTokens.iconSizeSmall))
                 .foregroundStyle(Theme.swiftUIColor(DesignTokens.textPrimary))
         }
         .frame(width: frame.width, height: frame.height)
         .contentShape(Rectangle())
         .overlay { ContextMenuTrigger(onOpen: onContextMenu) }
+        .dropDestination(for: URL.self) { urls, _ in
+            let files = urls.filter(\.isFileURL)
+            guard !files.isEmpty else { return false }
+            store.trash.moveToTrash(files)
+            return true
+        } isTargeted: { isDropTargeted = $0 }
+        .onTapGesture { open() }
         .onHover {
             isHovering = $0
             onHoverChange($0)
@@ -35,5 +52,12 @@ struct TrashButtonView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("휴지통")
         .accessibilityAddTraits(.isButton)
+        .accessibilityAction { open() }
+    }
+
+    /// 열려 있는 플라이아웃을 닫고 휴지통을 엽니다.
+    private func open() {
+        FlyoutController.shared.close()
+        store.trash.openTrash()
     }
 }

@@ -81,30 +81,6 @@ enum AppActions {
         if force { app.forceTerminate() } else { app.terminate() }
     }
 
-    /// Finder에서 휴지통 폴더를 엽니다.
-    static func openTrash() {
-        NSWorkspace.shared.open(URL.homeDirectory.appending(path: ".Trash"))
-    }
-
-    /// Finder에게 휴지통을 비우게 합니다. Finder를 제어할 자동화 권한이 필요합니다.
-    static func emptyTrash() {
-        let process = Process()
-        process.executableURL = URL(filePath: "/usr/bin/osascript")
-        process.arguments = ["-e", "tell application \"Finder\" to empty trash"]
-        let errors = Pipe()
-        process.standardError = errors
-        process.terminationHandler = { finished in
-            guard finished.terminationStatus != 0 else { return }
-            let message = String(data: errors.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
-            logger.error("empty trash failed: \(message, privacy: .public)")
-        }
-        do {
-            try process.run()
-        } catch {
-            logger.error("empty trash failed: \(error.localizedDescription, privacy: .public)")
-        }
-    }
-
     private static func activate(pid: Int32) {
         guard let app = NSRunningApplication(processIdentifier: pid) else { return }
         if app.isHidden { app.unhide() }

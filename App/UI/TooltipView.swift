@@ -30,14 +30,3 @@ final class TooltipView: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 }
-
-/// 이름표에 쓰는 문구입니다.
-enum TooltipText {
-    /// 휴지통 폴더의 항목 수를 읽습니다. 읽을 수 없으면 "휴지통"만 돌려줍니다.
-    static func trash() -> String {
-        let url = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".Trash")
-        guard let names = try? FileManager.default.contentsOfDirectory(atPath: url.path) else { return "휴지통" }
-        let count = names.filter { $0 != ".DS_Store" }.count
-        return count == 0 ? "휴지통 — 비어 있음" : "휴지통 — 항목 \(count)개"
-    }
-}

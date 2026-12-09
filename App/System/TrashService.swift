@@ -1,0 +1,187 @@
+import AppKit
+import Observation
+import OSLog
+import os
+
+/// Finder에게 물어 읽은 휴지통 상태입니다.
+enum TrashStatus: Equatable, Sendable {
+    case empty
+    /// 항목이 `count`개 있습니다.
+    case full(count: Int)
+    /// 읽지 못했습니다. 휴지통에 항목이 있는지 알 수 없습니다.
+    case unreadable
+    /// 자동화 권한이 없어 읽지 못했습니다(-1743).
+    case denied
+}
+
+/// 휴지통 상태를 5초마다 읽고, 열기·비우기·파일 버리기를 합니다. 자동화 권한이 없으면 읽기를 멈춥니다.
+@MainActor @Observable
+final class TrashService {
+    private nonisolated static let logger = Logger(subsystem: "app.taskbar.Taskbar", category: "trash")
+    private nonisolated static let readFailureLogged = OSAllocatedUnfairLock(initialState: false)
+    private static let interval = Duration.seconds(5)
+
+    /// 마지막으로 읽은 상태입니다. 아직 읽지 않았으면 nil입니다.
+    private(set) var status: TrashStatus?
+
+    @ObservationIgnored private var task: Task<Void, Never>?
+
+    /// 비우기 메뉴를 켤 상태입니다. 상태를 모르거나 읽지 못했을 때도 켜 두어 비우기를 눌렀을 때 권한 안내를 볼 수 있게 합니다.
+    var canEmpty: Bool { status != .empty }
+
+    /// 아이콘 이름입니다. 항목이 있을 때만 채운 휴지통을 씁니다.
+    var symbolName: String {
+        if case .full = status { return "trash.fill" }
+        return "trash"
+    }
+
+    /// 이름표 문구입니다.
+    var tooltip: String {
+        switch status {
+        case .empty: "휴지통 — 비어 있음"
+        case .full(let count): "휴지통 — 항목 \(count)개"
+        case .unreadable, .denied, nil: "휴지통"
+        }
+    }
+
+    func start() {
+        guard task == nil else { return }
+        task = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self, await self.refresh() else { return }
+                try? await Task.sleep(for: Self.interval)
+            }
+        }
+    }
+
+    /// 상태를 한 번 읽습니다. 자동화 권한이 없어 읽기를 멈춰야 하면 false입니다.
+    @discardableResult
+    private func refresh() async -> Bool {
+        let read = await Self.readStatus()
+        guard !Task.isCancelled else { return false }
+        status = read
+        if read == .denied {
+            task = nil
+            return false
+        }
+        return true
+    }
+
+    /// 휴지통 폴더를 Finder에서 엽니다.
+    func openTrash() {
+        NSWorkspace.shared.open(FileManager.default.homeDirectoryForCurrentUser.appending(path: ".Trash"))
+    }
+
+    /// 확인 대화상자를 보인 뒤 Finder에게 휴지통을 비우게 합니다.
+    func emptyTrash() {
+        NSApp.activate()
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "휴지통에 있는 항목을 영구적으로 지우겠습니까?"
+        alert.informativeText = "이 동작은 취소할 수 없습니다."
+        let confirm = alert.addButton(withTitle: "휴지통 비우기")
+        confirm.hasDestructiveAction = true
+        alert.addButton(withTitle: "취소")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+
+        let process = Self.osascriptProcess("tell application \"Finder\" to empty trash")
+        let errors = Pipe()
+        process.standardError = errors
+        process.terminationHandler = { [weak self] finished in
+            let message = String(data: errors.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+            let failed = finished.terminationStatus != 0
+            Task { @MainActor in
+                if failed { Self.showEmptyFailure(message) }
+                await self?.refresh()
+            }
+        }
+        do {
+            try process.run()
+        } catch {
+            Self.showEmptyFailure(error.localizedDescription)
+        }
+    }
+
+    /// 항목을 하나씩 휴지통으로 옮깁니다. 실패한 항목은 기록만 하고 넘어갑니다.
+    func moveToTrash(_ urls: [URL]) {
+        Task {
+            await Task.detached {
+                for url in urls {
+                    do {
+                        try FileManager.default.trashItem(at: url, resultingItemURL: nil)
+                    } catch {
+                        Self.logger.error("trash failed: \(error.localizedDescription, privacy: .public)")
+                    }
+                }
+            }.value
+            if status != .denied { await refresh() }
+        }
+    }
+
+    /// Finder에게 휴지통 항목 수를 물어 상태를 메인 액터 밖에서 확인합니다.
+    /// 실행 실패, 0이 아닌 종료 상태, 해석할 수 없는 출력은 읽지 못한 것으로 보고, 첫 실패만 기록합니다.
+    private nonisolated static func readStatus() async -> TrashStatus {
+        await Task.detached {
+            let process = osascriptProcess("tell application \"Finder\" to count items of trash")
+            let output = Pipe()
+            let errors = Pipe()
+            process.standardOutput = output
+            process.standardError = errors
+            do {
+                try process.run()
+                let out = output.fileHandleForReading.readDataToEndOfFile()
+                let err = errors.fileHandleForReading.readDataToEndOfFile()
+                process.waitUntilExit()
+                guard process.terminationStatus == 0 else {
+                    let message = String(data: err, encoding: .utf8) ?? "status \(process.terminationStatus)"
+                    logReadFailure(message)
+                    return isAutomationDenied(message) ? .denied : .unreadable
+                }
+                let text = String(data: out, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                guard let count = Int(text) else {
+                    logReadFailure("unexpected output: \(text)")
+                    return .unreadable
+                }
+                return count > 0 ? .full(count: count) : .empty
+            } catch {
+                logReadFailure(error.localizedDescription)
+                return .unreadable
+            }
+        }.value
+    }
+
+    private nonisolated static func isAutomationDenied(_ message: String) -> Bool {
+        message.contains("-1743")
+    }
+
+    private nonisolated static func logReadFailure(_ message: String) {
+        let first = readFailureLogged.withLock { logged in
+            defer { logged = true }
+            return !logged
+        }
+        if first { logger.info("cannot read trash: \(message, privacy: .public)") }
+    }
+
+    private nonisolated static func osascriptProcess(_ script: String) -> Process {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+        process.arguments = ["-e", script]
+        return process
+    }
+
+    /// 자동화 권한이 없을 때(-1743)는 권한을 켜는 위치를 알리고, 그 밖에는 오류 내용을 보입니다.
+    private static func showEmptyFailure(_ message: String) {
+        logger.error("empty trash failed: \(message, privacy: .public)")
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "휴지통을 비우지 못했습니다"
+        if isAutomationDenied(message) {
+            alert.informativeText = "Finder를 제어할 권한이 필요합니다. 시스템 설정 > 개인정보 보호 및 보안 > 자동화에서 Taskbar가 Finder를 제어하도록 허용해 주세요."
+        } else {
+            alert.informativeText = message.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        alert.addButton(withTitle: "확인")
+        NSApp.activate()
+        alert.runModal()
+    }
+}

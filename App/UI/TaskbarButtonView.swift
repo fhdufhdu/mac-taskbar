@@ -116,8 +116,10 @@ struct TaskbarButtonView: View {
             .scaleEffect(isPressed ? 0.9 : 1)
             .animation(motion(DesignTokens.Motion.fast), value: isPressed)
             .overlay(alignment: .topLeading) {
-                if let badge = item.badge {
-                    BadgeView(value: badge, isCompact: isCompact, iconSize: iconSize)
+                if case .text(let text) = BadgeText.display(item.badge) {
+                    BadgeView(text: text, isCompact: isCompact, iconSize: iconSize)
+                } else if BadgeText.display(item.badge) == .dot {
+                    BadgeView(text: nil, isCompact: isCompact, iconSize: iconSize)
                 }
             }
     }
@@ -140,23 +142,21 @@ struct TaskbarButtonView: View {
         var parts = [item.name]
         if item.isRunning, item.label != item.name { parts.append(item.label) }
         if item.isFrontmost { parts.append("맨 앞") }
-        if let badge = item.badge {
-            parts.append(Int(badge).map { "알림 \($0)개" } ?? "알림 있음")
+        switch BadgeText.display(item.badge) {
+        case .none: break
+        case .dot: parts.append("알림 있음")
+        case .text(let text): parts.append(Int(text).map { "알림 \($0)개" } ?? "알림 \(text)")
         }
         if !item.isRunning { parts.append("실행 안 함") }
         return parts.joined(separator: ", ")
     }
 }
 
-/// 아이콘 오른쪽 위에 겹치는 알림 배지입니다. 숫자가 아니면 점으로 그립니다.
+/// 아이콘 오른쪽 위에 겹치는 알림 배지입니다. `text`가 nil이면 점으로 그립니다.
 private struct BadgeView: View {
-    let value: String
+    let text: String?
     let isCompact: Bool
     let iconSize: CGFloat
-
-    private var number: String? {
-        Int(value).map { $0 > 99 ? "99+" : String($0) }
-    }
 
     private var badgeSize: CGFloat { isCompact ? TaskbarMetrics.badgeSizeCompact : DesignTokens.badgeSize }
 
@@ -164,8 +164,8 @@ private struct BadgeView: View {
 
     var body: some View {
         Group {
-            if let number {
-                Text(number)
+            if let text {
+                Text(text)
                     .font(.system(size: isCompact ? TaskbarMetrics.badgeFontSizeCompact : TaskbarMetrics.badgeFontSize, weight: .bold))
                     .foregroundStyle(Theme.swiftUIColor(DesignTokens.badgeFg))
                     .padding(.horizontal, isCompact ? TaskbarMetrics.badgePaddingXCompact : TaskbarMetrics.badgePaddingX)
@@ -182,10 +182,10 @@ private struct BadgeView: View {
     }
 
     private var offsetX: CGFloat {
-        number == nil ? iconSize - 6 : iconSize - (isCompact ? 5 : 9)
+        text == nil ? iconSize - 6 : iconSize - (isCompact ? 5 : 9)
     }
 
     private var offsetY: CGFloat {
-        number == nil ? -2 : (isCompact ? -4 : -5)
+        text == nil ? -2 : (isCompact ? -4 : -5)
     }
 }
