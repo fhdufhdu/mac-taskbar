@@ -12,6 +12,12 @@ struct WindowFilterTests {
         #expect(WindowFilter.isListed(bundleID: "com.example.app", subrole: nil, title: "문서"))
     }
 
+    @Test func subroleCheckAlone() {
+        #expect(WindowFilter.isListedSubrole("AXStandardWindow"))
+        #expect(WindowFilter.isListedSubrole(nil))
+        #expect(!WindowFilter.isListedSubrole("AXSystemDialog"))
+    }
+
     @Test func otherSubrolesAreHidden() {
         #expect(!WindowFilter.isListed(bundleID: "com.example.app", subrole: "AXSystemDialog", title: "x"))
         #expect(!WindowFilter.isListed(bundleID: "com.example.app", subrole: "AXUnknown", title: "x"))

@@ -1,3 +1,4 @@
+import AppKit
 import CoreGraphics
 import OSLog
 import TaskbarCore
@@ -8,10 +9,14 @@ import TaskbarCore
 final class HoverKeyTap {
     static let shared = HoverKeyTap()
 
-    /// 포인터가 올라간 곳과 그곳에서 할 일입니다. `owner`로 같은 곳의 올림·벗어남을 짝짓습니다.
+    /// 포인터가 올라간 곳과 그곳에서 할 일입니다. `owner`로 같은 곳의 올림·벗어남을 짝짓고,
+    /// `rect`(AppKit 화면 좌표)를 포인터가 벗어났는데 벗어남 알림을 놓친 경우의 안전장치로 씁니다.
+    /// `itemID`는 앱 버튼 대상일 때 그 버튼의 id입니다.
     struct Target {
         let owner: String
         let kind: HoverKeyTarget
+        let rect: CGRect
+        var itemID: String?
         let perform: @MainActor (HoverKeyAction) -> Void
     }
 
@@ -20,7 +25,8 @@ final class HoverKeyTap {
 
     private var target: Target?
     private var tap: CFMachPort?
-    private var didLogFailure = false
+    /// 탭을 만들지 못했을 때의 손쉬운 사용 권한 상태입니다. 권한 상태가 바뀔 때까지 다시 만들지 않습니다.
+    private var failedWithTrust: Bool?
 
     /// 포인터가 `target` 위에 올라왔을 때 부릅니다. 탭을 켭니다.
     func enter(_ target: Target) {
@@ -44,23 +50,43 @@ final class HoverKeyTap {
         setEnabled(false)
     }
 
+    /// 대상이 앱 버튼이고 그 버튼이 `runningIDs`에 없으면(사라졌거나 실행 중이 아님) 비웁니다.
+    func clearButtonTarget(unlessRunning runningIDs: Set<String>) {
+        guard let target, target.kind == .appButton, let itemID = target.itemID, !runningIDs.contains(itemID) else { return }
+        clear()
+    }
+
     /// 키 하나를 처리합니다. 삼켜야 하면 true를 돌려줍니다. 탭 콜백과 같은 경로입니다.
+    /// 포인터가 대상 영역 밖이면 대상을 비우고 키를 넘깁니다. 우클릭 메뉴가 열려 있는 동안 앱 버튼 대상은 키를 받지 않습니다.
+    /// 종료·창 닫기를 실행한 뒤에는 대상을 비웁니다.
     func dispatch(keyCode: UInt16, flags: CGEventFlags, isRepeat: Bool) -> Bool {
+        guard let target else { return false }
+        if target.kind == .appButton, FlyoutController.shared.menuOwner != nil { return false }
         let decision = HoverKeys.decide(
-            target: target?.kind, character: KeyCharacterTranslator.shared.character(forKeyCode: keyCode), hasModifiers: !flags.isDisjoint(with: Self.modifierMask), isRepeat: isRepeat)
+            target: target.kind, pointerInside: target.rect.contains(NSEvent.mouseLocation),
+            character: KeyCharacterTranslator.shared.character(forKeyCode: keyCode),
+            hasModifiers: !flags.isDisjoint(with: Self.modifierMask), isRepeat: isRepeat)
         switch decision {
         case .passThrough:
             return false
         case .ignore:
             return true
+        case .expire:
+            clear()
+            return false
         case .perform(let action):
-            target?.perform(action)
+            target.perform(action)
+            clear()
             return true
         }
     }
 
     private func setEnabled(_ enabled: Bool) {
-        if enabled, tap == nil { tap = makeTap() }
+        if enabled, tap == nil {
+            if let failedWithTrust, failedWithTrust == AccessibilityPermission.isGranted { return }
+            tap = makeTap()
+            failedWithTrust = tap == nil ? AccessibilityPermission.isGranted : nil
+        }
         guard let tap else { return }
         if CGEvent.tapIsEnabled(tap: tap) != enabled {
             CGEvent.tapEnable(tap: tap, enable: enabled)
@@ -101,10 +127,7 @@ final class HoverKeyTap {
             eventsOfInterest: CGEventMask(1) << CGEventType.keyDown.rawValue,
             callback: callback, userInfo: Unmanaged.passUnretained(self).toOpaque()
         ) else {
-            if !didLogFailure {
-                didLogFailure = true
-                Self.logger.error("hover key tap could not be created (accessibility permission?)")
-            }
+            Self.logger.error("hover key tap could not be created (accessibility permission?)")
             return nil
         }
         CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(nil, created, 0), .commonModes)

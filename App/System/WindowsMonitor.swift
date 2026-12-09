@@ -1,4 +1,5 @@
 import AppKit
+import OSLog
 import TaskbarCore
 
 /// 실행 중 앱의 창 하나입니다. 제목이 비어 있으면 앱 이름을 씁니다. 표준 창, 대화상자, 플로팅 창만 읽습니다.
@@ -206,6 +207,16 @@ final class WindowsMonitor {
         window.isMinimized ? AppActions.restore(window) : AppActions.raise(window)
     }
 
+    private nonisolated static let exclusionLogger = Logger(subsystem: "app.taskbar.Taskbar", category: "window-filter")
+    private nonisolated static let loggedExclusions = OSAllocatedUnfairLock(initialState: Set<String>())
+
+    /// subrole 규칙으로 창을 뺀 앱을 앱마다 한 번 기록합니다. 정상 창이 사라지는지 확인하는 용도입니다.
+    private nonisolated static func logSubroleExclusion(bundleID: String?, subrole: String?) {
+        let key = "\(bundleID ?? "?")|\(subrole ?? "nil")"
+        guard loggedExclusions.withLock({ $0.insert(key).inserted }) else { return }
+        exclusionLogger.info("window excluded by subrole: app=\(bundleID ?? "?", privacy: .public) subrole=\(subrole ?? "nil", privacy: .public)")
+    }
+
     private nonisolated static func readWindows(in apps: [RunningApp], primaryScreenHeight: Double) -> [WindowInfo] {
         apps.flatMap { app in
             let application = AXElement(application: app.pid)
@@ -213,7 +224,10 @@ final class WindowsMonitor {
             return application.elements(kAXWindowsAttribute).compactMap { element -> WindowInfo? in
                 let title: String = element.attribute(kAXTitleAttribute) ?? ""
                 let subrole: String? = element.attribute(kAXSubroleAttribute)
-                guard WindowFilter.isListed(bundleID: app.bundleIdentifier, subrole: subrole, title: title) else { return nil }
+                guard WindowFilter.isListed(bundleID: app.bundleIdentifier, subrole: subrole, title: title) else {
+                    if !WindowFilter.isListedSubrole(subrole) { Self.logSubroleExclusion(bundleID: app.bundleIdentifier, subrole: subrole) }
+                    return nil
+                }
                 return WindowInfo(
                     id: "\(app.pid)-\(element.identity)", pid: app.pid, element: element,
                     title: title.isEmpty ? app.name : title,

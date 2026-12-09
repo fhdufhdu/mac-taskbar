@@ -3,9 +3,17 @@ import Testing
 
 struct HoverKeysTests {
     private func decide(
-        _ target: HoverKeyTarget?, _ character: Character?, modifiers: Bool = false, repeated: Bool = false
+        _ target: HoverKeyTarget?, _ character: Character?, modifiers: Bool = false, repeated: Bool = false,
+        inside: Bool = true
     ) -> HoverKeyDecision {
-        HoverKeys.decide(target: target, character: character, hasModifiers: modifiers, isRepeat: repeated)
+        HoverKeys.decide(target: target, pointerInside: inside, character: character, hasModifiers: modifiers, isRepeat: repeated)
+    }
+
+    @Test func pointerOutsideTargetExpiresAndPassesKeyThrough() {
+        #expect(decide(.previewWindow, "q", inside: false) == .expire)
+        #expect(decide(.appButton, "w", inside: false) == .expire)
+        #expect(decide(.appButton, nil, modifiers: true, inside: false) == .expire)
+        #expect(decide(nil, "q", inside: false) == .passThrough)
     }
 
     @Test func qQuitsFromButtonAndPreview() {

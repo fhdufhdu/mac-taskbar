@@ -32,7 +32,11 @@ enum AppActions {
     static func press(_ menuItem: AXElement, pid: Int32) {
         Task.detached {
             await activate(pid: pid)
-            try? menuItem.perform(kAXPressAction)
+            do {
+                try menuItem.perform(kAXPressAction)
+            } catch {
+                logger.error("press menu item failed: \(String(describing: error), privacy: .public)")
+            }
         }
     }
 

@@ -45,18 +45,10 @@ final class FlyoutController {
     @ObservationIgnored private var localClickMonitor: Any?
     @ObservationIgnored private var globalClickMonitor: Any?
     @ObservationIgnored private var activationObserver: (any NSObjectProtocol)?
-    /// `close()`로 플라이아웃이 닫힌 뒤 부릅니다. 키보드로 작업표시줄을 쓰는 중이면 키 포커스를 되돌려 받는 데 씁니다.
-    @ObservationIgnored var onClose: (() -> Void)?
 
     private init() {}
 
     func isOpen(owner: String) -> Bool { presented?.owner == owner }
-
-    /// 이름표가 아닌 플라이아웃(미리보기, 우클릭 메뉴)이 열려 있으면 true입니다.
-    var hasOpenFlyoutBesidesTooltip: Bool {
-        guard let kind = presented?.kind else { return false }
-        return kind != .tooltip
-    }
 
     /// 우클릭 메뉴가 열려 있으면 그 메뉴를 연 버튼의 owner입니다. 버튼은 이 값으로 호버 모양을 유지합니다.
     var menuOwner: String? { presented?.kind == .menu ? presented?.owner : nil }
@@ -99,11 +91,6 @@ final class FlyoutController {
         }
     }
 
-    /// 이름표를 owner 이름으로 엽니다. 키보드 포커스를 받는 쪽에서도 같은 함수를 씁니다.
-    func showTooltip(text: String, anchor: CGRect, barTop: CGFloat, on screen: NSScreen, owner: String) {
-        show(content: TooltipView(text: text, maxWidth: TooltipView.maxLabelWidth(on: screen)), anchor: anchor, barTop: barTop, on: screen, kind: .tooltip, owner: owner)
-    }
-
     /// owner의 플라이아웃이 열려 있을 때만 닫습니다.
     func close(owner: String) {
         if isOpen(owner: owner) { close() }
@@ -128,7 +115,6 @@ final class FlyoutController {
         removeKeyMonitors()
         (current.content as? FlyoutDismissible)?.flyoutDidDismiss()
         fadeOut(current.panel)
-        onClose?()
     }
 
     private func fadeOut(_ panel: TransientPanel) {
@@ -274,7 +260,7 @@ final class FlyoutController {
             installActivationObserver()
         }
         localKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            guard event.keyCode == Self.escapeKeyCode, !(NSApp.keyWindow is TaskbarPanel) else { return event }
+            guard event.keyCode == Self.escapeKeyCode else { return event }
             let consumed = MainActor.assumeIsolated { () -> Bool in
                 guard let self, let current = self.presented else { return false }
                 if let child = self.child, NSApp.keyWindow === child.panel {

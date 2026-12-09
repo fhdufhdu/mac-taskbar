@@ -4,8 +4,9 @@ import TaskbarCore
 /// 앱 버튼과 휴지통 우클릭 메뉴의 항목입니다. 창 목록은 보관해 둔 값을 쓰며 손쉬운 사용 호출을 하지 않습니다.
 @MainActor
 enum ContextMenuEntries {
-    static func app(_ item: TaskbarItem, store: TaskbarStore) -> [MenuEntry] {
-        item.isRunning ? runningEntries(item, store: store) : pinnedEntries(item, store: store)
+    /// `newWindow`는 앱 메뉴 막대에서 찾은 ⌘N 항목입니다. nil이면 "새 창"을 넣지 않습니다.
+    static func app(_ item: TaskbarItem, store: TaskbarStore, newWindow: AXElement?) -> [MenuEntry] {
+        item.isRunning ? runningEntries(item, store: store, newWindow: newWindow) : pinnedEntries(item, store: store)
     }
 
     static func trash(store: TaskbarStore) -> [MenuEntry] {
@@ -26,7 +27,7 @@ enum ContextMenuEntries {
         ]
     }
 
-    private static func runningEntries(_ item: TaskbarItem, store: TaskbarStore) -> [MenuEntry] {
+    private static func runningEntries(_ item: TaskbarItem, store: TaskbarStore, newWindow: AXElement?) -> [MenuEntry] {
         let pids = store.pids(for: item)
         let infos = store.allWindowInfos(for: item)
         let infosByID = Dictionary(infos.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -41,7 +42,7 @@ enum ContextMenuEntries {
         }
         if !item.windows.isEmpty { entries.append(.separator) }
 
-        if let pid = infos.first?.pid ?? pids.first, let newWindow = NewWindowMenu.find(pid: pid) {
+        if let pid = infos.first?.pid ?? pids.first, let newWindow {
             entries.append(.item(MenuItem(
                 title: "새 창", leadingSymbol: "plus.rectangle.on.rectangle",
                 action: { AppActions.press(newWindow, pid: pid) })))

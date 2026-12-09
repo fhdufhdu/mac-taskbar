@@ -8,8 +8,6 @@ struct TaskbarButtonView: View {
     let frame: CGRect
     /// 이 버튼을 끌고 있으면 true입니다.
     let isDragging: Bool
-    /// 키보드 포커스가 이 버튼에 있으면 true입니다.
-    let isFocused: Bool
     let labelMode: LabelMode
     let sizeClass: SizeClass
     /// 앱 영역 밖으로 넘쳐 잘렸으면 true입니다. 잘린 버튼은 보조 기술에서 숨깁니다.
@@ -27,7 +25,6 @@ struct TaskbarButtonView: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var isHovering = false
     @State private var isPressed = false
-    @AccessibilityFocusState private var hasAccessibilityFocus: Bool
 
     private var isCompact: Bool { sizeClass == .compact }
     private var iconSize: CGFloat { isCompact ? DesignTokens.iconSizeCompact : DesignTokens.iconSize }
@@ -43,7 +40,6 @@ struct TaskbarButtonView: View {
             if item.isRunning { indicator }
         }
         .frame(width: frame.width, height: frame.height)
-        .flyoutFocusRing(isFocused, radius: DesignTokens.radiusSm)
         .shadow(
             color: .black.opacity(isDragging ? (colorScheme == .dark ? TaskbarMetrics.shadowTooltip.darkAlpha : TaskbarMetrics.shadowTooltip.lightAlpha) : 0),
             radius: TaskbarMetrics.shadowTooltip.blur / 2, y: TaskbarMetrics.shadowTooltip.offsetY)
@@ -70,12 +66,10 @@ struct TaskbarButtonView: View {
                         store.click(item)
                     }
                 })
-        .accessibilityHidden(isClipped)
         .accessibilityElement(children: .ignore)
+        .accessibilityHidden(isClipped)
         .accessibilityLabel(item.accessibilityLabel)
         .accessibilityAddTraits(.isButton)
-        .accessibilityFocused($hasAccessibilityFocus)
-        .onChange(of: isFocused) { _, focused in hasAccessibilityFocus = focused }
         .accessibilityAction { onActivate() }
         .accessibilityAction(.showMenu) { onContextMenu() }
         .accessibilityActions {

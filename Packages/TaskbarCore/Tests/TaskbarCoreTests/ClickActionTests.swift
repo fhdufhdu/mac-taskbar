@@ -19,6 +19,10 @@ struct ClickActionTests {
         #expect(ClickAction.decide(for: item(windows: [win("w")]), isHidden: true) == .unhide)
     }
 
+    @Test func hiddenWithoutWindowsReopens() {
+        #expect(ClickAction.decide(for: item(), isHidden: true) == .reopen)
+    }
+
     @Test func noWindowsReopens() {
         #expect(ClickAction.decide(for: item(), isHidden: false) == .reopen)
     }

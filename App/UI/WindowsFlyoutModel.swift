@@ -156,8 +156,9 @@ final class WindowsFlyoutModel {
             HoverKeyTap.shared.leave(owner: owner)
             return
         }
+        guard let rect = host?.window?.frame else { return }
         let pids = Set(windows.map(\.pid))
-        HoverKeyTap.shared.enter(.init(owner: owner, kind: .previewWindow) { [weak self] action in
+        HoverKeyTap.shared.enter(.init(owner: owner, kind: .previewWindow, rect: rect) { [weak self] action in
             switch action {
             case .closeWindow: self?.close(window)
             case .quitApp: pids.forEach { AppActions.quit(pid: $0, force: false) }
