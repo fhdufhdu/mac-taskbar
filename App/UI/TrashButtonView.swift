@@ -5,13 +5,18 @@ import TaskbarCore
 struct TrashButtonView: View {
     @Environment(TaskbarStore.self) private var store
     let frame: CGRect
+    /// 키보드 포커스가 휴지통에 있으면 true입니다.
+    let isFocused: Bool
     let sizeClass: SizeClass
     /// 포인터가 버튼 위로 들어오면 true, 나가면 false로 부릅니다.
     let onHoverChange: (Bool) -> Void
+    /// 휴지통을 엽니다. 키보드와 보조 기술의 기본 동작이 씁니다.
+    let onActivate: () -> Void
     /// 우클릭이나 Control+클릭으로 우클릭 메뉴를 엽니다.
     let onContextMenu: () -> Void
     @State private var isHovering = false
     @State private var isDropTargeted = false
+    @AccessibilityFocusState private var hasAccessibilityFocus: Bool
 
     /// 포인터가 올라와 있거나 휴지통 우클릭 메뉴가 열려 있으면 호버 모양을 냅니다.
     private var showsHover: Bool { isHovering || FlyoutController.shared.menuOwner == ScreenModel.trashOwner }
@@ -36,6 +41,7 @@ struct TrashButtonView: View {
                 .foregroundStyle(Theme.swiftUIColor(DesignTokens.textPrimary))
         }
         .frame(width: frame.width, height: frame.height)
+        .flyoutFocusRing(isFocused, radius: DesignTokens.radiusSm)
         .contentShape(Rectangle())
         .overlay { ContextMenuTrigger(onOpen: onContextMenu) }
         .dropDestination(for: URL.self) { urls, _ in
@@ -53,7 +59,10 @@ struct TrashButtonView: View {
         .accessibilityLabel("휴지통")
         .accessibilityValue(store.trash.accessibilityValue ?? "")
         .accessibilityAddTraits(.isButton)
-        .accessibilityAction { open() }
+        .accessibilityFocused($hasAccessibilityFocus)
+        .onChange(of: isFocused) { _, focused in hasAccessibilityFocus = focused }
+        .accessibilityAction { onActivate() }
+        .accessibilityAction(.showMenu) { onContextMenu() }
     }
 
     /// 열려 있는 플라이아웃을 닫고 휴지통을 엽니다.

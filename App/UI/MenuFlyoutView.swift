@@ -60,7 +60,11 @@ final class MenuModel {
     let width: CGFloat
     private(set) var optionDown: Bool
     /// 키보드로 고른 줄의 `id`입니다. 키보드를 쓰기 전에는 nil입니다.
-    var selection: String?
+    var selection: String? {
+        didSet { if selection != oldValue { keyboardWins = true } }
+    }
+    /// 키보드로 고른 줄이 있으면 true입니다. 포인터가 움직이면 false로 돌아가 호버 모양이 다시 보입니다.
+    private(set) var keyboardWins = false
     private(set) var expanded: String?
 
     @ObservationIgnored private let owner: String
@@ -73,6 +77,7 @@ final class MenuModel {
         optionDown = NSEvent.modifierFlags.contains(.option)
         width = MenuMetrics.bodyWidth(textWidth: Self.maxTextWidth(of: entries, indent: 0))
         if keyboard { selection = rows.first { $0.item?.isEnabled == true }?.id }
+        keyboardWins = selection != nil
     }
 
     /// Option 키 변화를 보기 시작합니다. 메뉴가 닫히면 `stop()`을 부릅니다.
@@ -170,9 +175,15 @@ final class MenuModel {
         }
     }
 
+    /// 포인터가 줄 위에서 움직이면 키보드로 고른 줄을 풀고 호버 모양이 보이게 합니다.
+    func pointerMoved() {
+        guard keyboardWins else { return }
+        selection = nil
+        keyboardWins = false
+    }
+
     func accessibilityTitle(of item: MenuItem) -> String {
         var title = item.title(optionDown: optionDown)
-        if item.isChecked { title += ", 체크 표시됨" }
         if item.submenu != nil { title += ", 하위 메뉴" }
         return title
     }
@@ -241,6 +252,7 @@ struct MenuFlyoutView: View {
             case .rightArrow: model.expandSelected()
             case .leftArrow: model.collapseOrClose()
             case .return, .space: model.activateSelected()
+            case .tab: return .ignored
             default:
                 let isPlain = press.modifiers.isDisjoint(with: [.command, .control])
                 guard isPlain, !press.characters.isEmpty else { return .ignored }
@@ -266,8 +278,17 @@ private struct MenuItemRow: View {
         Button { model.activate(row.id) } label: { content }
             .buttonStyle(PressReportingStyle(isPressed: $isPressed))
             .disabled(!item.isEnabled)
-            .onHover { isHovering = $0 }
+            .onContinuousHover { phase in
+                switch phase {
+                case .active:
+                    isHovering = true
+                    model.pointerMoved()
+                case .ended:
+                    isHovering = false
+                }
+            }
             .accessibilityLabel(model.accessibilityTitle(of: item))
+            .accessibilityAddTraits(item.isChecked ? .isSelected : [])
     }
 
     private var content: some View {
@@ -310,7 +331,7 @@ private struct MenuItemRow: View {
     private var fill: Color {
         guard item.isEnabled else { return .clear }
         if isPressed { return Theme.swiftUIColor(DesignTokens.itemPressed) }
-        return isHovering || isSelected ? Theme.swiftUIColor(DesignTokens.itemHover) : .clear
+        return (isHovering && !model.keyboardWins) || isSelected ? Theme.swiftUIColor(DesignTokens.itemHover) : .clear
     }
 }
 

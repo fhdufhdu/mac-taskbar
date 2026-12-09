@@ -8,12 +8,16 @@ struct TaskbarButtonView: View {
     let frame: CGRect
     /// 이 버튼을 끌고 있으면 true입니다.
     let isDragging: Bool
+    /// 키보드 포커스가 이 버튼에 있으면 true입니다.
+    let isFocused: Bool
     let labelMode: LabelMode
     let sizeClass: SizeClass
     /// 포인터가 버튼 위로 들어오면 true, 나가면 false로 부릅니다.
     let onHoverChange: (Bool) -> Void
     /// 창이 둘 이상인 앱을 클릭했을 때 창 플라이아웃을 엽니다.
     let onShowWindows: () -> Void
+    /// 보조 기술의 기본 동작입니다. 클릭과 같습니다.
+    let onActivate: () -> Void
     /// 우클릭이나 Control+클릭으로 우클릭 메뉴를 엽니다.
     let onContextMenu: () -> Void
     /// 4pt 이상 움직이면 끌기로 보고, 움직일 때마다 가로 이동 거리와 막대 안 포인터 x로 부릅니다.
@@ -25,6 +29,7 @@ struct TaskbarButtonView: View {
     @State private var isPressed = false
     /// 누르는 순간에 이 버튼의 플라이아웃이 열려 있었는지 기억합니다. 누르면 플라이아웃이 닫히므로 클릭이 여닫기를 정합니다.
     @State private var flyoutWasOpen = false
+    @AccessibilityFocusState private var hasAccessibilityFocus: Bool
 
     private var isCompact: Bool { sizeClass == .compact }
     private var iconSize: CGFloat { isCompact ? DesignTokens.iconSizeCompact : DesignTokens.iconSize }
@@ -40,6 +45,7 @@ struct TaskbarButtonView: View {
             if item.isRunning { indicator }
         }
         .frame(width: frame.width, height: frame.height)
+        .flyoutFocusRing(isFocused, radius: DesignTokens.radiusSm)
         .shadow(
             color: .black.opacity(isDragging ? (colorScheme == .dark ? TaskbarMetrics.shadowTooltip.darkAlpha : TaskbarMetrics.shadowTooltip.lightAlpha) : 0),
             radius: TaskbarMetrics.shadowTooltip.blur / 2, y: TaskbarMetrics.shadowTooltip.offsetY)
@@ -70,12 +76,19 @@ struct TaskbarButtonView: View {
                     }
                 })
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(accessibilityText)
+        .accessibilityLabel(item.accessibilityLabel)
         .accessibilityAddTraits(.isButton)
-        .accessibilityAction {
-            let wasOpen = FlyoutController.shared.isOpen(owner: item.id)
-            FlyoutController.shared.close()
-            click(flyoutWasOpen: wasOpen)
+        .accessibilityFocused($hasAccessibilityFocus)
+        .onChange(of: isFocused) { _, focused in hasAccessibilityFocus = focused }
+        .accessibilityAction { onActivate() }
+        .accessibilityAction(.showMenu) { onContextMenu() }
+        .accessibilityActions {
+            if store.canMovePinned(item.id, by: -1) {
+                Button("왼쪽으로 이동") { store.movePinned(item.id, by: -1) }
+            }
+            if store.canMovePinned(item.id, by: 1) {
+                Button("오른쪽으로 이동") { store.movePinned(item.id, by: 1) }
+            }
         }
     }
 
@@ -151,20 +164,6 @@ struct TaskbarButtonView: View {
 
     private func motion(_ duration: Double) -> Animation? {
         Theme.reduceMotion ? nil : .easeOut(duration: duration)
-    }
-
-    private var accessibilityText: String {
-        var parts = [item.name]
-        if item.isRunning, item.label != item.name { parts.append(item.label) }
-        if item.isFrontmost { parts.append("맨 앞") }
-        switch BadgeText.display(item.badge) {
-        case .none: break
-        case .dot: parts.append("알림 있음")
-        case .text("99+"): parts.append("알림 99개 이상")
-        case .text(let text): parts.append(Int(text).map { "알림 \($0)개" } ?? "알림 \(text)")
-        }
-        if !item.isRunning { parts.append("실행 안 함") }
-        return parts.joined(separator: ", ")
     }
 }
 

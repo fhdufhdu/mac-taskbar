@@ -209,6 +209,12 @@ final class TaskbarStore {
         if updated != pins { pins = updated }
     }
 
+    /// 고정한 앱을 `offset`칸 옮길 자리가 있는지 알려 줍니다.
+    func canMovePinned(_ id: String, by offset: Int) -> Bool {
+        guard let index = pins.bundleIDs.firstIndex(of: id) else { return false }
+        return pins.bundleIDs.indices.contains(index + offset)
+    }
+
     private func savePins() {
         guard let data = try? JSONEncoder().encode(pins) else { return }
         defaults.set(data, forKey: Self.pinsKey)

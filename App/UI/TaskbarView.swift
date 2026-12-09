@@ -108,7 +108,115 @@ final class ScreenModel {
             anchor: place.anchor, barTop: place.barTop, on: place.screen, kind: .menu, owner: owner)
     }
 
+    // MARK: 키보드 포커스
+
+    /// 키보드 포커스를 받을 수 있는 `id` 순서입니다. 앱 버튼 뒤에 휴지통이 옵니다.
+    private var focusOrder: [String] { items.map(\.id) + [Self.trashOwner] }
+
+    /// 키보드로 작업표시줄을 쓰는 중이면 true입니다.
+    private(set) var isKeyboardActive = false
+    /// 키보드 포커스가 있는 버튼의 `id`(휴지통은 `trashOwner`)입니다. 키보드를 쓰지 않을 때는 nil입니다.
+    private(set) var focusedID: String?
+
+    func isFocused(_ id: String) -> Bool { isKeyboardActive && focusedID == id }
+
+    /// 첫 버튼에 포커스를 두고 키보드 조작을 시작합니다.
+    func enterKeyboard(store: TaskbarStore) {
+        isKeyboardActive = true
+        focusedID = focusOrder.first
+        syncFocusFlyout(store: store)
+    }
+
+    func leaveKeyboard() {
+        guard isKeyboardActive else { return }
+        isKeyboardActive = false
+        focusedID = nil
+        FlyoutController.shared.close()
+    }
+
+    /// 포커스를 `delta`칸 옮기고, 실행 중이 아닌 핀과 휴지통이면 이름표를 보입니다.
+    func moveFocus(by delta: Int, store: TaskbarStore) {
+        let order = focusOrder
+        let current = focusedID.flatMap { order.firstIndex(of: $0) }
+        guard let next = TaskbarFocus.moved(from: current, by: delta, count: order.count) else { return }
+        focusedID = order[next]
+        syncFocusFlyout(store: store)
+    }
+
+    /// 포커스가 있는 고정 앱을 `offset`칸 옮깁니다. 포커스는 같은 버튼에 남습니다.
+    func moveFocusedPin(by offset: Int, store: TaskbarStore) {
+        guard let focusedID, focusedID != Self.trashOwner else { return }
+        store.movePinned(focusedID, by: offset)
+    }
+
+    /// 포커스가 있는 버튼을 클릭한 것과 같게 동작합니다.
+    func activateFocused(store: TaskbarStore) {
+        guard let focusedID else { return }
+        activate(focusedID, store: store)
+    }
+
+    /// `owner` 버튼을 클릭한 것과 같게 동작합니다. 키보드와 보조 기술의 기본 동작이 씁니다.
+    func activate(_ owner: String, store: TaskbarStore) {
+        let wasOpen = FlyoutController.shared.isOpen(owner: owner)
+        FlyoutController.shared.close()
+        if owner == Self.trashOwner {
+            store.trash.openTrash()
+        } else if let item = items.first(where: { $0.id == owner }) {
+            store.click(item) { if !wasOpen { showWindows(item, store: store) } }
+        }
+    }
+
+    /// 포커스가 있는 실행 중인 앱의 창 미리보기를 엽니다.
+    func openPreviewForFocused(store: TaskbarStore) {
+        guard let item = items.first(where: { $0.id == focusedID }), item.isRunning, !item.windows.isEmpty else { return }
+        showWindows(item, store: store)
+    }
+
+    func openContextMenuForFocused(store: TaskbarStore) {
+        guard let focusedID else { return }
+        openContextMenu(for: focusedID, store: store, keyboard: true)
+    }
+
+    /// 창 플라이아웃을 키보드를 쓸 수 있게 엽니다.
+    func showWindows(_ item: TaskbarItem, store: TaskbarStore) {
+        guard let layout, let index = items.firstIndex(where: { $0.id == item.id }),
+              layout.buttonFrames.indices.contains(index),
+              let place = placement(frame: layout.buttonFrames[index], barHeight: layout.barHeight) else { return }
+        FlyoutController.shared.show(
+            content: WindowsFlyout.makeContent(for: item, store: store, screen: place.screen, keyboard: true),
+            anchor: place.anchor, barTop: place.barTop, on: place.screen, kind: .preview, owner: item.id,
+            takesKeyFocus: true)
+    }
+
+    /// 포커스가 옮겨 간 버튼에 맞는 플라이아웃으로 바꿉니다. 실행 중이 아닌 핀과 휴지통은 이름표, 나머지는 닫습니다.
+    private func syncFocusFlyout(store: TaskbarStore) {
+        guard let layout, let focusedID else { return }
+        let frame: CGRect
+        let text: String
+        if focusedID == Self.trashOwner {
+            store.trash.retryIfDenied()
+            frame = layout.trashFrame
+            text = store.trash.tooltip
+        } else if let index = items.firstIndex(where: { $0.id == focusedID }), !items[index].isRunning,
+                  layout.buttonFrames.indices.contains(index) {
+            frame = layout.buttonFrames[index]
+            text = items[index].name
+        } else {
+            FlyoutController.shared.close()
+            return
+        }
+        guard let place = placement(frame: frame, barHeight: layout.barHeight) else { return }
+        FlyoutController.shared.showTooltip(
+            text: text, anchor: place.anchor, barTop: place.barTop, on: place.screen, owner: focusedID)
+    }
+
     func apply(items newItems: [TaskbarItem], layout newLayout: LayoutResult) {
+        if isKeyboardActive {
+            let oldOrder = focusOrder
+            let oldIndex = focusedID.flatMap { oldOrder.firstIndex(of: $0) }
+            focusedID = TaskbarFocus.restored(
+                id: focusedID, in: newItems.map(\.id) + [Self.trashOwner], previousIndex: oldIndex)
+        }
         if items != newItems { items = newItems }
         if layout != newLayout { layout = newLayout }
         if let drag {
@@ -133,9 +241,11 @@ struct TaskbarView: View {
                 ForEach(Array(zip(model.items, frames)), id: \.0.id) { item, frame in
                     let isDragged = model.drag?.id == item.id
                     TaskbarButtonView(
-                        item: item, frame: frame, isDragging: isDragged, labelMode: layout.labelMode, sizeClass: layout.sizeClass,
+                        item: item, frame: frame, isDragging: isDragged, isFocused: model.isFocused(item.id),
+                        labelMode: layout.labelMode, sizeClass: layout.sizeClass,
                         onHoverChange: hoverHandler(for: item, frame: frame, barHeight: layout.barHeight),
-                        onShowWindows: { showWindows(item, frame: frame, barHeight: layout.barHeight) },
+                        onShowWindows: { model.showWindows(item, store: store) },
+                        onActivate: { model.activate(item.id, store: store) },
                         onContextMenu: { model.openContextMenu(for: item.id, store: store) },
                         onDragChange: { model.dragChanged(id: item.id, translationX: $0, pointerX: $1) },
                         onDragEnd: { withAnimation(reorderAnimation) { model.dragEnded(store: store) } })
@@ -149,11 +259,12 @@ struct TaskbarView: View {
                     .frame(width: TaskbarMetrics.dividerWidth, height: TaskbarMetrics.dividerHeight)
                     .offset(x: layout.dividerX, y: (layout.barHeight - TaskbarMetrics.dividerHeight) / 2)
                 TrashButtonView(
-                    frame: layout.trashFrame, sizeClass: layout.sizeClass,
+                    frame: layout.trashFrame, isFocused: model.isFocused(ScreenModel.trashOwner), sizeClass: layout.sizeClass,
                     onHoverChange: tooltipHover(owner: ScreenModel.trashOwner, frame: layout.trashFrame, barHeight: layout.barHeight) {
                         store.trash.retryIfDenied()
                         return store.trash.tooltip
                     },
+                    onActivate: { model.activate(ScreenModel.trashOwner, store: store) },
                     onContextMenu: { model.openContextMenu(for: ScreenModel.trashOwner, store: store) })
                     .offset(x: layout.trashFrame.minX, y: layout.trashFrame.minY)
             }
@@ -181,15 +292,6 @@ struct TaskbarView: View {
         return hover(owner: item.id, frame: frame, barHeight: barHeight, kind: .preview) { screen in
             WindowsFlyout.makeContent(for: item, store: store, screen: screen, keyboard: false)
         }
-    }
-
-    /// 창이 둘 이상인 앱을 클릭했을 때 키보드를 쓸 수 있는 창 플라이아웃을 엽니다.
-    private func showWindows(_ item: TaskbarItem, frame: CGRect, barHeight: CGFloat) {
-        guard let place = placement(frame: frame, barHeight: barHeight) else { return }
-        FlyoutController.shared.show(
-            content: WindowsFlyout.makeContent(for: item, store: store, screen: place.screen, keyboard: true),
-            anchor: place.anchor, barTop: place.barTop, on: place.screen, kind: .preview, owner: item.id,
-            takesKeyFocus: true)
     }
 
     private func tooltipHover(

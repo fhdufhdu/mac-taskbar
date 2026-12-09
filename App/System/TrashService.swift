@@ -96,9 +96,11 @@ final class TrashService {
         NSWorkspace.shared.open(FileManager.default.homeDirectoryForCurrentUser.appending(path: ".Trash"))
     }
 
-    /// 확인 대화상자를 보인 뒤 Finder에게 휴지통을 비우게 합니다.
-    func emptyTrash() {
-        NSApp.activate()
+    private static let escapeKeyCode: UInt16 = 53
+
+    /// 비우기 확인 대화상자입니다. 취소 버튼이 기본 버튼이라 Return이 취소이고, 비우기 버튼은 단축키 없이 Tab·Space로만 누릅니다.
+    /// NSAlert는 기본 버튼에 Return을 주고 그 버튼의 Esc 단축키를 지우므로 Esc는 `confirmEmpty()`가 따로 받습니다.
+    static func makeEmptyConfirmation() -> NSAlert {
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = "휴지통에 있는 항목을 영구적으로 지우겠습니까?"
@@ -107,8 +109,26 @@ final class TrashService {
         confirm.hasDestructiveAction = true
         confirm.keyEquivalent = ""
         let cancel = alert.addButton(withTitle: "취소")
-        cancel.keyEquivalent = "\r"
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        alert.window.defaultButtonCell = cancel.cell as? NSButtonCell
+        return alert
+    }
+
+    /// 확인 대화상자를 모달로 띄우고 "휴지통 비우기"가 눌렸을 때만 true를 돌려줍니다. Return과 Esc는 모두 취소입니다.
+    private static func confirmEmpty() -> Bool {
+        let alert = makeEmptyConfirmation()
+        let monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            guard event.keyCode == escapeKeyCode else { return event }
+            MainActor.assumeIsolated { NSApp.stopModal(withCode: .alertSecondButtonReturn) }
+            return nil
+        }
+        defer { monitor.map(NSEvent.removeMonitor) }
+        return alert.runModal() == .alertFirstButtonReturn
+    }
+
+    /// 확인 대화상자를 보인 뒤 Finder에게 휴지통을 비우게 합니다.
+    func emptyTrash() {
+        NSApp.activate()
+        guard Self.confirmEmpty() else { return }
 
         let process = Self.osascriptProcess("tell application \"Finder\" to empty trash")
         let errors = Pipe()

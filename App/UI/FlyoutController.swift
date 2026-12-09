@@ -37,10 +37,19 @@ final class FlyoutController {
     @ObservationIgnored private var globalKeyMonitor: Any?
     @ObservationIgnored private var localClickMonitor: Any?
     @ObservationIgnored private var globalClickMonitor: Any?
+    @ObservationIgnored private var activationObserver: (any NSObjectProtocol)?
+    /// `close()`로 플라이아웃이 닫힌 뒤 부릅니다. 키보드로 작업표시줄을 쓰는 중이면 키 포커스를 되돌려 받는 데 씁니다.
+    @ObservationIgnored var onClose: (() -> Void)?
 
     private init() {}
 
     func isOpen(owner: String) -> Bool { presented?.owner == owner }
+
+    /// 이름표가 아닌 플라이아웃(미리보기, 우클릭 메뉴)이 열려 있으면 true입니다.
+    var hasOpenFlyoutBesidesTooltip: Bool {
+        guard let kind = presented?.kind else { return false }
+        return kind != .tooltip
+    }
 
     /// 우클릭 메뉴가 열려 있으면 그 메뉴를 연 버튼의 owner입니다. 버튼은 이 값으로 호버 모양을 유지합니다.
     var menuOwner: String? { presented?.kind == .menu ? presented?.owner : nil }
@@ -117,6 +126,7 @@ final class FlyoutController {
         } completionHandler: {
             MainActor.assumeIsolated { panel.orderOut(nil) }
         }
+        onClose?()
     }
 
     // MARK: 호버 규칙
@@ -190,9 +200,12 @@ final class FlyoutController {
 
     private func installKeyMonitors() {
         removeKeyMonitors()
-        if presented?.kind == .menu { installClickMonitors() }
+        if presented?.kind == .menu {
+            installClickMonitors()
+            installActivationObserver()
+        }
         localKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            guard event.keyCode == Self.escapeKeyCode else { return event }
+            guard event.keyCode == Self.escapeKeyCode, !(NSApp.keyWindow is TaskbarPanel) else { return event }
             let consumed = MainActor.assumeIsolated { () -> Bool in
                 guard let self, let current = self.presented else { return false }
                 let consumed = NSApp.keyWindow === current.panel
@@ -220,7 +233,20 @@ final class FlyoutController {
         }
     }
 
+    /// 우클릭 메뉴가 열려 있는 동안 다른 앱이 앞으로 나오면 메뉴를 닫습니다.
+    private func installActivationObserver() {
+        activationObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+        ) { [weak self] note in
+            let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            guard app?.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return }
+            MainActor.assumeIsolated { self?.close() }
+        }
+    }
+
     private func removeKeyMonitors() {
+        if let activationObserver { NSWorkspace.shared.notificationCenter.removeObserver(activationObserver) }
+        activationObserver = nil
         if let localClickMonitor { NSEvent.removeMonitor(localClickMonitor) }
         if let globalClickMonitor { NSEvent.removeMonitor(globalClickMonitor) }
         localClickMonitor = nil
