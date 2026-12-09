@@ -42,7 +42,7 @@ trap cleanup EXIT
 # 1. 빌드합니다. 서명은 3단계에서 하므로 여기서는 끕니다.
 xcodegen generate
 xcodebuild -project Taskbar.xcodeproj -scheme Taskbar -configuration "$CONFIG" \
-  -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+  -derivedDataPath build CODE_SIGNING_ALLOWED=NO ENABLE_DEBUG_DYLIB=NO ENABLE_PREVIEWS=NO build
 
 if [[ ! -d "$APP" ]]; then
   echo "오류: 빌드 결과를 찾을 수 없습니다: $APP" >&2
