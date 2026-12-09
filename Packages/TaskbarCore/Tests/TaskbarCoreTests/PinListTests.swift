@@ -97,7 +97,9 @@ struct PinListTests {
         let frames = [12, 58, 111, 157].map { CGRect(x: CGFloat($0), y: 4, width: 44, height: 40) }
         #expect(PinList.dropIndex(dragX: 104, buttonFrames: frames, pinnedCount: 2, pinDividerX: 106) == 2)
         #expect(PinList.dropIndex(dragX: 107, buttonFrames: frames, pinnedCount: 2, pinDividerX: 106) == 2)
-        #expect(PinList.dropIndex(dragX: 108, buttonFrames: frames, pinnedCount: 2, pinDividerX: 106) == nil)
+        // 구분선 오른쪽 여백(첫 비고정 버튼 왼쪽 끝 111)까지도 고정 목록 끝입니다.
+        #expect(PinList.dropIndex(dragX: 111, buttonFrames: frames, pinnedCount: 2, pinDividerX: 106) == 2)
+        #expect(PinList.dropIndex(dragX: 112, buttonFrames: frames, pinnedCount: 2, pinDividerX: 106) == nil)
         #expect(PinList.dropIndex(dragX: 140, buttonFrames: frames, pinnedCount: 2, pinDividerX: 106) == nil)
     }
 

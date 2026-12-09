@@ -61,7 +61,7 @@ final class ScreenModel {
         var frames = layout.buttonFrames
         let width = frames[from].width
         let minX = layout.buttonFrames.first?.minX ?? 0
-        let maxX = max(minX, layout.dividerX - DesignTokens.space4 - width)
+        let maxX = max(minX, layout.appAreaEnd - width)
         frames[from].origin.x = min(max(drag.startFrame.minX + drag.translationX, minX), maxX)
         guard let target = dropIndex else { return frames }
         var order = Array(items.indices).filter { $0 != from }
@@ -242,27 +242,31 @@ struct TaskbarView: View {
             background
             if let layout = model.layout {
                 let frames = model.displayFrames(for: layout)
-                ForEach(Array(zip(model.items, frames)), id: \.0.id) { item, frame in
-                    let isDragged = model.drag?.id == item.id
-                    TaskbarButtonView(
-                        item: item, frame: frame, isDragging: isDragged, isFocused: model.isFocused(item.id),
-                        labelMode: layout.labelMode, sizeClass: layout.sizeClass,
-                        onHoverChange: hoverHandler(for: item, frame: frame, barHeight: layout.barHeight),
-                        onShowWindows: { model.showWindows(item, store: store) },
-                        onActivate: { model.activate(item.id, store: store) },
-                        onContextMenu: { model.openContextMenu(for: item.id, store: store) },
-                        onDragChange: { model.dragChanged(id: item.id, translationX: $0, pointerX: $1) },
-                        onDragEnd: { withAnimation(reorderAnimation) { model.dragEnded(store: store) } })
-                        .offset(x: frame.minX, y: frame.minY - (isDragged ? TaskbarMetrics.dragLift : 0))
-                        .zIndex(isDragged ? 1 : 0)
-                        .onDisappear { model.dragCancelled(id: item.id) }
-                        .animation(isDragged ? nil : reorderAnimation, value: frame.minX)
+                ZStack(alignment: .topLeading) {
+                    ForEach(Array(zip(model.items, frames)), id: \.0.id) { item, frame in
+                        let isDragged = model.drag?.id == item.id
+                        TaskbarButtonView(
+                            item: item, frame: frame, isDragging: isDragged, isFocused: model.isFocused(item.id),
+                            labelMode: layout.labelMode, sizeClass: layout.sizeClass,
+                            onHoverChange: hoverHandler(for: item, frame: frame, barHeight: layout.barHeight),
+                            onShowWindows: { model.showWindows(item, store: store) },
+                            onActivate: { model.activate(item.id, store: store) },
+                            onContextMenu: { model.openContextMenu(for: item.id, store: store) },
+                            onDragChange: { model.dragChanged(id: item.id, translationX: $0, pointerX: $1) },
+                            onDragEnd: { withAnimation(reorderAnimation) { model.dragEnded(store: store) } })
+                            .offset(x: frame.minX, y: frame.minY - (isDragged ? TaskbarMetrics.dragLift : 0))
+                            .zIndex(isDragged ? 1 : 0)
+                            .onDisappear { model.dragCancelled(id: item.id) }
+                            .animation(isDragged ? nil : reorderAnimation, value: frame.minX)
+                    }
+                    if let pinDividerX = layout.pinDividerX {
+                        divider(x: pinDividerX, barHeight: layout.barHeight)
+                    }
                 }
-                if let pinDividerX = layout.pinDividerX {
-                    divider(x: pinDividerX, barHeight: layout.barHeight)
-                }
-                if !model.items.isEmpty {
-                    divider(x: layout.dividerX, barHeight: layout.barHeight)
+                .frame(width: max(layout.appAreaEnd, 0), height: layout.barHeight, alignment: .topLeading)
+                .clipShape(AppAreaClip())
+                if let dividerX = layout.dividerX {
+                    divider(x: dividerX, barHeight: layout.barHeight)
                 }
                 TrashButtonView(
                     frame: layout.trashFrame, isFocused: model.isFocused(ScreenModel.trashOwner), sizeClass: layout.sizeClass,
@@ -351,6 +355,14 @@ struct TaskbarView: View {
                 .fill(Theme.swiftUIStroke(DesignTokens.taskbarStroke))
                 .frame(height: 1)
         }
+    }
+}
+
+/// 앱 영역 밖으로 넘친 버튼을 잘라 냅니다. 끄는 버튼이 뜨는 높이만큼 위쪽은 열어 둡니다.
+private struct AppAreaClip: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path(CGRect(x: rect.minX, y: rect.minY - TaskbarMetrics.dragLift, width: rect.width,
+                    height: rect.height + TaskbarMetrics.dragLift))
     }
 }
 

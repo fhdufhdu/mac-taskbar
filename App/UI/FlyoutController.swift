@@ -32,7 +32,7 @@ final class FlyoutController {
     private var presented: Presented?
     private var openTask: Task<Void, Never>?
     private var closeTask: Task<Void, Never>?
-    private var pendingOwner: String?
+    private var hover = HoverSequence()
     @ObservationIgnored private var localKeyMonitor: Any?
     @ObservationIgnored private var globalKeyMonitor: Any?
     @ObservationIgnored private var localClickMonitor: Any?
@@ -140,18 +140,21 @@ final class FlyoutController {
     ) {
         guard presented?.kind != .menu else { return }
         closeTask?.cancel()
-        if isOpen(owner: owner) {
+        // 다른 owner의 플라이아웃을 먼저 닫아(내용의 갱신 작업이 멈춤) 새 예약을 세웁니다. `close()`가 예약을 지우므로 닫은 뒤에 예약합니다.
+        let open = presented?.owner
+        if let open, open != owner { close() }
+        if hover.enter(owner, open: open) == .keepOpen {
             openTask?.cancel()
-            pendingOwner = nil
             return
         }
-        if presented != nil { close() }
         openTask?.cancel()
-        pendingOwner = owner
         openTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(delay))
-            guard !Task.isCancelled, let self else { return }
-            pendingOwner = nil
+            // 지연이 0이어도 한 번 양보해, 같은 순간에 들어온 다음 호버가 이 예약을 먼저 대체할 수 있게 합니다.
+            await Task.yield()
+            guard !Task.isCancelled, let self, hover.fire(owner) else { return }
+            // 이전 플라이아웃의 갱신 작업을 새 내용이 시작되기 전에 멈춥니다.
+            dismissImmediately()
             show(content: makeContent(), anchor: anchor, barTop: barTop, on: screen, kind: kind, owner: owner)
         }
     }
@@ -159,11 +162,9 @@ final class FlyoutController {
     /// 포인터가 owner의 버튼을 떠났을 때 부릅니다. 열기 예약을 취소하고, 열려 있으면 300ms 뒤 닫습니다.
     func hoverEnded(owner: String) {
         guard presented?.kind != .menu else { return }
-        if pendingOwner == owner {
-            openTask?.cancel()
-            pendingOwner = nil
-        }
-        if isOpen(owner: owner) { scheduleClose() }
+        let exit = hover.exit(owner, open: presented?.owner)
+        if exit.cancelsPending { openTask?.cancel() }
+        if exit.schedulesClose { scheduleClose() }
     }
 
     private func flyoutHoverChanged(_ inside: Bool) {
@@ -183,7 +184,7 @@ final class FlyoutController {
     private func cancelTimers() {
         openTask?.cancel()
         closeTask?.cancel()
-        pendingOwner = nil
+        hover.cancel()
     }
 
     private func dismissImmediately() {

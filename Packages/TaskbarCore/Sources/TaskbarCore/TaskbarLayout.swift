@@ -41,8 +41,10 @@ public struct LayoutResult: Sendable, Equatable {
     public var buttonFrames: [CGRect]
     /// 마지막 앱 버튼 바로 뒤에 놓인다.
     public var trashFrame: CGRect
-    /// 휴지통 앞 구분선 x다. 앱이 하나도 없으면 그리지 않는다.
-    public var dividerX: CGFloat
+    /// 휴지통 앞 구분선 x다. 앱이 하나도 없으면 nil이다.
+    public var dividerX: CGFloat?
+    /// 앱 버튼을 그릴 수 있는 오른쪽 끝 x다. 이보다 오른쪽으로 넘친 버튼은 잘라 내므로 휴지통은 항상 막대 안에 보인다.
+    public var appAreaEnd: CGFloat
     /// 고정·비고정 구분선 x다. 고정과 비고정 버튼이 모두 있을 때만 값이 있다.
     public var pinDividerX: CGFloat?
     public var barHeight: CGFloat
@@ -66,7 +68,8 @@ public enum TaskbarLayout {
             iconSize: DesignTokens.iconSizeCompact)
     }
 
-    private static let dividerWidth: CGFloat = 1
+    /// 구분선 선 하나의 너비다.
+    public static let dividerWidth: CGFloat = 1
 
     /// 버튼 사이 간격입니다.
     public static let buttonGap = DesignTokens.space2
@@ -155,14 +158,18 @@ public enum TaskbarLayout {
             }
         }
         // 마지막 버튼 뒤의 `buttonGap`은 간격이 아니므로 빼고 구분선 폭을 더한다.
-        let trashMinX = count == 0 ? startX : x - buttonGap + dividerSpan
+        // 버튼이 앱 영역을 넘치면 휴지통은 오른쪽 여백 안쪽 끝에 멈춘다.
+        let trailingMinX = input.barWidth - DesignTokens.space12 - metrics.minWidth
+        let trashMinX = min(count == 0 ? startX : x - buttonGap + dividerSpan, trailingMinX)
+        let trashDividerX = trashMinX - DesignTokens.space4 - dividerWidth
 
         return LayoutResult(
             sizeClass: sizeClass,
             labelMode: labelMode,
             buttonFrames: frames,
             trashFrame: CGRect(x: trashMinX, y: y, width: metrics.minWidth, height: metrics.buttonHeight),
-            dividerX: trashMinX - DesignTokens.space4 - dividerWidth,
+            dividerX: count == 0 ? nil : trashDividerX,
+            appAreaEnd: trashDividerX - DesignTokens.space4,
             pinDividerX: pinDividerX,
             barHeight: metrics.barHeight)
     }

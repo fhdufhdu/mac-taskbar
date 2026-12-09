@@ -55,6 +55,7 @@ private func input(
     let leading = TaskbarLayout.layout(input(labels: []))
     #expect(leading.trashFrame.minX == 12)
     #expect(leading.pinDividerX == nil)
+    #expect(leading.dividerX == nil)
     let center = TaskbarLayout.layout(input(labels: [], settings: TaskbarSettings(alignment: .center)))
     #expect(center.trashFrame.minX == 578)  // 600 - 44 / 2
 }
@@ -228,4 +229,57 @@ private func input(
         input(labels: Array(repeating: 60, count: 40), settings: TaskbarSettings(alignment: .center), pinned: 3))
     #expect(result.buttonFrames[0].minX == 12)
     #expect(result.pinDividerX != nil)
+}
+
+@Test func pinnedOnlyTrashFollowsLastButton() {
+    let result = TaskbarLayout.layout(input(labels: [nil, nil], pinned: 2))
+    // 버튼 12 ~ 56, 58 ~ 102, 구분선 x = 102 + 4
+    #expect(result.pinDividerX == nil)
+    #expect(result.dividerX == 106)
+    #expect(result.trashFrame.minX == 111)
+}
+
+@Test func unpinnedOnlyTrashFollowsLastButton() {
+    let result = TaskbarLayout.layout(input(labels: [nil, nil], pinned: 0))
+    #expect(result.pinDividerX == nil)
+    #expect(result.dividerX == 106)
+    #expect(result.trashFrame.minX == 111)
+}
+
+@Test func compactDividerPositions() {
+    let result = TaskbarLayout.layout(
+        input(labels: [nil, nil, nil], settings: TaskbarSettings(smallButtons: .always), pinned: 1))
+    // 폭 32: 12 ~ 44, 구분선 x = 44 + 4, 53 ~ 85, 87 ~ 119, 구분선 x = 119 + 4, 휴지통 128
+    #expect(result.buttonFrames.map(\.minX) == [12, 53, 87])
+    #expect(result.pinDividerX == 48)
+    #expect(result.dividerX == 123)
+    #expect(result.trashFrame == CGRect(x: 128, y: 2, width: 32, height: 28))
+}
+
+@Test func whenFullCountsPinDividerAtBoundary() {
+    // 레이블 없는 23개 + 레이블 폭 6 버튼 = 앱 영역 최대 1123보다 7 작은 1116, 고정 구분선(간격 2 대신 9)이 더해지면 정확히 1123
+    let settings = TaskbarSettings(smallButtons: .whenFull)
+    let atBoundary = Array(repeating: nil, count: 23) + [CGFloat(6)]
+    #expect(TaskbarLayout.layout(input(labels: atBoundary, settings: settings, pinned: 12)).sizeClass == .regular)
+    // 레이블 폭 7이면 1124가 되어 compact. 구분선이 없으면 1117이라 regular.
+    let over = Array(repeating: nil, count: 23) + [CGFloat(7)]
+    #expect(TaskbarLayout.layout(input(labels: over, settings: settings, pinned: 12)).sizeClass == .compact)
+    #expect(TaskbarLayout.layout(input(labels: over, settings: settings, pinned: 0)).sizeClass == .regular)
+}
+
+@Test func trashStaysInsideBarWhenButtonsOverflow() {
+    for alignment in [Alignment.leading, .center] {
+        let result = TaskbarLayout.layout(
+            input(labels: Array(repeating: 60, count: 40), settings: TaskbarSettings(alignment: alignment), pinned: 5))
+        #expect(result.trashFrame.maxX == 1188)  // 1200 - 12
+        #expect(result.dividerX == 1139)
+        #expect(result.appAreaEnd == 1135)
+        // 넘친 버튼은 앱 영역에서 잘린다.
+        #expect(result.buttonFrames.last!.maxX > result.appAreaEnd)
+    }
+}
+
+@Test func appAreaEndIsDividerMinusMargin() {
+    let result = TaskbarLayout.layout(input(labels: [nil, nil]))
+    #expect(result.appAreaEnd == result.dividerX! - 4)
 }
