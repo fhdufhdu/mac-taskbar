@@ -34,10 +34,12 @@ struct TaskbarButtonView: View {
         }
         .gesture(
             DragGesture(minimumDistance: 0)
-                .onChanged { _ in isPressed = true }
+                .onChanged { _ in
+                    if !isPressed { FlyoutController.shared.close() }
+                    isPressed = true
+                }
                 .onEnded { value in
                     isPressed = false
-                    FlyoutController.shared.close()
                     if hypot(value.translation.width, value.translation.height) < TaskbarMetrics.dragStartDistance {
                         store.click(item)
                     }

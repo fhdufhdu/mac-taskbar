@@ -76,7 +76,7 @@ struct TaskbarView: View {
                 width: frame.width, height: frame.height)
             FlyoutController.shared.hoverBegan(
                 owner: owner, anchor: anchor, barTop: screen.frame.minY + barHeight, on: screen
-            ) { TooltipView(text: text()) }
+            ) { TooltipView(text: text(), maxWidth: TooltipView.maxLabelWidth(on: screen)) }
         }
     }
 

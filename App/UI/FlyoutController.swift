@@ -35,14 +35,16 @@ final class FlyoutController {
         dismissImmediately()
 
         let chrome = FlyoutChrome(content: content, kind: kind)
-        chrome.onHover = { [weak self] inside in self?.flyoutHoverChanged(inside) }
         let contentFrame = FlyoutPlacement.frame(
             size: chrome.cardSize, anchor: anchor, barTop: barTop, screenFrame: screen.frame)
         let frame = chrome.panelFrame(forCardFrame: contentFrame)
 
         let panel = TransientPanel(contentView: chrome, canBecomeKey: kind == .menu)
-        panel.ignoresMouseEvents = kind == .tooltip
         panel.onCancel = { [weak self] in self?.close() }
+        chrome.onHover = { [weak self, weak panel] inside in
+            guard let self, let panel, presented?.panel === panel else { return }
+            flyoutHoverChanged(inside)
+        }
         presented = Presented(panel: panel, owner: owner, kind: kind)
         installKeyMonitors()
 
@@ -60,7 +62,7 @@ final class FlyoutController {
 
     /// 이름표를 owner 이름으로 엽니다. 키보드 포커스를 받는 쪽에서도 같은 함수를 씁니다.
     func showTooltip(text: String, anchor: CGRect, barTop: CGFloat, on screen: NSScreen, owner: String) {
-        show(content: TooltipView(text: text), anchor: anchor, barTop: barTop, on: screen, kind: .tooltip, owner: owner)
+        show(content: TooltipView(text: text, maxWidth: TooltipView.maxLabelWidth(on: screen)), anchor: anchor, barTop: barTop, on: screen, kind: .tooltip, owner: owner)
     }
 
     func close() {
@@ -69,6 +71,7 @@ final class FlyoutController {
         presented = nil
         removeKeyMonitors()
         let panel = current.panel
+        panel.ignoresMouseEvents = true
         NSAnimationContext.runAnimationGroup { context in
             context.duration = DesignTokens.Motion.fast
             context.timingFunction = CAMediaTimingFunction(name: .easeIn)
@@ -81,7 +84,7 @@ final class FlyoutController {
     // MARK: 호버 규칙
 
     /// 포인터가 owner의 버튼 위에 올라왔을 때 부릅니다. 500ms 뒤에 `makeContent()`로 만든 플라이아웃을 엽니다.
-    /// 이미 같은 owner의 플라이아웃이 열려 있으면 닫기 예약만 취소합니다.
+    /// 같은 owner의 플라이아웃이 이미 열려 있으면 닫기 예약만 취소하고, 다른 owner의 플라이아웃이 열려 있으면 바로 닫습니다.
     func hoverBegan(
         owner: String, anchor: CGRect, barTop: CGFloat, on screen: NSScreen, kind: FlyoutKind = .tooltip,
         makeContent: @escaping @MainActor () -> NSView
@@ -92,6 +95,7 @@ final class FlyoutController {
             pendingOwner = nil
             return
         }
+        if presented != nil { close() }
         openTask?.cancel()
         pendingOwner = owner
         openTask = Task { [weak self] in
@@ -143,8 +147,13 @@ final class FlyoutController {
         removeKeyMonitors()
         localKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard event.keyCode == Self.escapeKeyCode else { return event }
-            MainActor.assumeIsolated { self?.close() }
-            return nil
+            let consumed = MainActor.assumeIsolated { () -> Bool in
+                guard let self, let current = self.presented else { return false }
+                let consumed = current.kind == .menu || NSApp.keyWindow === current.panel
+                self.close()
+                return consumed
+            }
+            return consumed ? nil : event
         }
         globalKeyMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard event.keyCode == Self.escapeKeyCode else { return }
