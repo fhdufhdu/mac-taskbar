@@ -116,6 +116,11 @@ final class FlyoutController {
 
     func close() {
         cancelTimers()
+        dismissAnimated()
+    }
+
+    /// 열린 플라이아웃을 서서히 닫습니다. 예약된 열기는 그대로 둡니다.
+    private func dismissAnimated() {
         guard let current = presented else { return }
         HoverKeyTap.shared.clear(kind: .previewWindow)
         dismissChild(returningKey: false, animated: true)
@@ -192,17 +197,20 @@ final class FlyoutController {
     // MARK: 호버 규칙
 
     /// 포인터가 owner의 버튼 위에 올라왔을 때 부릅니다. `delay`초 뒤에 `makeContent()`로 만든 플라이아웃을 엽니다.
-    /// 같은 owner의 플라이아웃이 이미 열려 있으면 닫기 예약만 취소하고, 다른 owner의 플라이아웃이 열려 있으면 바로 닫습니다.
+    /// 같은 owner의 플라이아웃이 이미 열려 있으면 닫기 예약만 취소합니다. 다른 owner의 이름표는 바로 닫습니다.
+    /// 다른 owner의 미리보기는 바로 닫지 않고 닫기 예약을 그대로 둡니다. 미리보기로 가는 길에 이웃 버튼을 스쳐도
+    /// 닫힘 지연 안에 미리보기에 닿으면 계속 열려 있습니다.
     /// 우클릭 메뉴가 열려 있으면 아무 일도 하지 않습니다. 메뉴는 Esc, 바깥 클릭, 항목 실행으로만 닫힙니다.
     func hoverBegan(
         owner: String, anchor: CGRect, barTop: CGFloat, on screen: NSScreen, kind: FlyoutKind = .tooltip,
         delay: TimeInterval = DesignTokens.Motion.hoverDelay, makeContent: @escaping @MainActor () -> NSView
     ) {
         guard presented?.kind != .menu else { return }
-        closeTask?.cancel()
-        // 다른 owner의 플라이아웃을 먼저 닫아(내용의 갱신 작업이 멈춤) 새 예약을 세웁니다. `close()`가 예약을 지우므로 닫은 뒤에 예약합니다.
         let open = presented?.owner
-        if let open, open != owner { close() }
+        let keepsOtherPreview = open != nil && open != owner && presented?.kind == .preview
+        if !keepsOtherPreview { closeTask?.cancel() }
+        // 다른 owner의 이름표를 먼저 닫아(내용의 갱신 작업이 멈춤) 새 예약을 세웁니다. `close()`가 예약을 지우므로 닫은 뒤에 예약합니다.
+        if let open, open != owner, !keepsOtherPreview { close() }
         if hover.enter(owner, open: open) == .keepOpen {
             openTask?.cancel()
             return
@@ -229,7 +237,14 @@ final class FlyoutController {
 
     private func flyoutHoverChanged(_ inside: Bool) {
         guard presented?.kind != .menu else { return }
-        if inside { closeTask?.cancel() } else { scheduleClose(leavingButton: true) }
+        if inside {
+            // 플라이아웃에 닿으면 지나오며 스친 다른 버튼의 열기 예약도 취소합니다.
+            closeTask?.cancel()
+            openTask?.cancel()
+            hover.cancel()
+        } else {
+            scheduleClose(leavingButton: true)
+        }
     }
 
     /// 열려 있는 플라이아웃의 닫기를 예약합니다. 미리보기는 설정한 시간을, 이름표는 `closeDelay`를 기다립니다.
@@ -244,7 +259,7 @@ final class FlyoutController {
         closeTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(delay))
             guard !Task.isCancelled else { return }
-            self?.close()
+            self?.dismissAnimated()
         }
     }
 
