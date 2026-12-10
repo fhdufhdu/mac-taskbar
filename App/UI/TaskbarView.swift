@@ -15,6 +15,7 @@ final class ScreenModel {
     }
 
     static let trashOwner = "trash"
+    static let showDesktopOwner = "show-desktop"
 
     /// 우클릭 메뉴 요청 번호입니다. 새 요청이 오면 기다리던 요청은 버려집니다.
     private var menuRequest = 0
@@ -148,6 +149,8 @@ final class ScreenModel {
         FlyoutController.shared.close()
         if owner == Self.trashOwner {
             store.trash.openTrash()
+        } else if owner == Self.showDesktopOwner {
+            ShowDesktop.toggle()
         } else if let item = items.first(where: { $0.id == owner }) {
             store.click(item)
         }
@@ -171,7 +174,7 @@ final class ScreenModel {
     }
 }
 
-/// 모니터 아래쪽 막대 전체입니다. 배경 재질, 앱 버튼, 구분선, 휴지통을 놓습니다.
+/// 모니터 아래쪽 막대 전체입니다. 배경 재질, 앱 버튼, 구분선, 휴지통, 바탕화면 보기 버튼을 놓습니다.
 struct TaskbarView: View {
     let store: TaskbarStore
     let model: ScreenModel
@@ -217,6 +220,13 @@ struct TaskbarView: View {
                     onActivate: { model.activate(ScreenModel.trashOwner, store: store) },
                     onContextMenu: { model.openContextMenu(for: ScreenModel.trashOwner, store: store) })
                     .offset(x: layout.trashFrame.minX, y: layout.trashFrame.minY)
+                ShowDesktopButtonView(
+                    frame: layout.showDesktopFrame,
+                    onHoverChange: tooltipHover(
+                        owner: ScreenModel.showDesktopOwner, frame: layout.showDesktopFrame, barHeight: layout.barHeight
+                    ) { "바탕화면 보기" },
+                    onActivate: { model.activate(ScreenModel.showDesktopOwner, store: store) })
+                    .offset(x: layout.showDesktopFrame.minX, y: layout.showDesktopFrame.minY)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

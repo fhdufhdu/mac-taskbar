@@ -47,6 +47,8 @@ public struct LayoutResult: Sendable, Equatable {
     public var appAreaEnd: CGFloat
     /// 고정·비고정 구분선 x다. 고정과 비고정 버튼이 모두 있을 때만 값이 있다.
     public var pinDividerX: CGFloat?
+    /// 막대 오른쪽 끝의 바탕화면 보기 버튼이다. 막대 높이 전체를 차지한다.
+    public var showDesktopFrame: CGRect
     public var barHeight: CGFloat
 
     /// `index`번째 버튼이 앱 영역 밖으로 넘쳐 전부 잘렸으면 true입니다. 범위 밖 인덱스는 false입니다.
@@ -82,6 +84,13 @@ public enum TaskbarLayout {
     /// 구분선 한 개가 차지하는 폭이다(양옆 `space4` 포함).
     public static let dividerSpan = DesignTokens.space4 + dividerWidth + DesignTokens.space4
 
+    /// 바탕화면 보기 버튼 폭이다.
+    public static let showDesktopWidth = DesignTokens.space12
+
+    /// 오른쪽 끝에서 휴지통까지 비워 두는 폭이다. 바탕화면 보기 버튼과 그 앞 여백이다.
+    /// 여백이 버튼 폭의 절반 + 12pt 이상이라 버튼 중심의 24pt 원이 휴지통과 겹치지 않는다(WCAG 2.5.8).
+    public static let trailingInset = DesignTokens.space12 + showDesktopWidth
+
     /// 고정 버튼 수를 버튼 수 안으로 맞춘 값이다.
     private static func pinned(_ input: LayoutInput) -> Int {
         min(max(input.pinnedCount, 0), input.labelWidths.count)
@@ -91,9 +100,9 @@ public enum TaskbarLayout {
         pinned > 0 && pinned < count
     }
 
-    /// 앱 버튼 묶음(버튼, 간격, 고정 구분선)이 쓸 수 있는 최대 폭이다. 휴지통과 그 앞 구분선, 좌우 여백을 뺀다.
+    /// 앱 버튼 묶음(버튼, 간격, 고정 구분선)이 쓸 수 있는 최대 폭이다. 휴지통과 그 앞 구분선, 왼쪽 여백, 오른쪽 `trailingInset`을 뺀다.
     private static func appAreaWidth(barWidth: CGFloat, metrics: Metrics) -> CGFloat {
-        barWidth - 2 * DesignTokens.space12 - dividerSpan - metrics.minWidth
+        barWidth - DesignTokens.space12 - trailingInset - dividerSpan - metrics.minWidth
     }
 
     public static func layout(_ input: LayoutInput) -> LayoutResult {
@@ -143,7 +152,7 @@ public enum TaskbarLayout {
         var startX = DesignTokens.space12
         if settings.alignment == .center {
             startX = input.barWidth / 2 - bundleWidth / 2
-            let excess = startX + bundleWidth - (input.barWidth - DesignTokens.space12)
+            let excess = startX + bundleWidth - (input.barWidth - trailingInset)
             if excess > 0 { startX -= excess }
             startX = max(startX, DesignTokens.space12)
         }
@@ -163,8 +172,8 @@ public enum TaskbarLayout {
             }
         }
         // 마지막 버튼 뒤의 `buttonGap`은 간격이 아니므로 빼고 구분선 폭을 더한다.
-        // 버튼이 앱 영역을 넘치면 휴지통은 오른쪽 여백 안쪽 끝에 멈춘다.
-        let trailingMinX = input.barWidth - DesignTokens.space12 - metrics.minWidth
+        // 버튼이 앱 영역을 넘치면 휴지통은 `trailingInset` 안쪽 끝에 멈춘다.
+        let trailingMinX = input.barWidth - trailingInset - metrics.minWidth
         let trashMinX = min(count == 0 ? startX : x - buttonGap + dividerSpan, trailingMinX)
         let trashDividerX = trashMinX - DesignTokens.space4 - dividerWidth
 
@@ -176,6 +185,8 @@ public enum TaskbarLayout {
             dividerX: count == 0 ? nil : trashDividerX,
             appAreaEnd: trashDividerX - DesignTokens.space4,
             pinDividerX: pinDividerX,
+            showDesktopFrame: CGRect(
+                x: input.barWidth - showDesktopWidth, y: 0, width: showDesktopWidth, height: metrics.barHeight),
             barHeight: metrics.barHeight)
     }
 
