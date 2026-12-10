@@ -32,6 +32,8 @@ final class TaskbarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let dockController = DockAutohideController()
     private var termSource: DispatchSourceSignal?
     private var reservations: [CGDirectDisplayID: CGFloat] = [:]
+    /// 이 실행에서 Rectangle 간격을 맞췄는지 여부입니다.
+    private var managesRectangleGap = false
     private lazy var windowAvoider = WindowAvoider(reservedScreens: { [weak self] in
         self?.reservedScreens() ?? []
     })
@@ -82,12 +84,14 @@ final class TaskbarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         panelController.onReservationChange = { [weak self] heights in
             self?.reservations = heights
             self?.windowAvoider.reevaluateAll()
+            self?.applyRectangleGap()
         }
         panelController.start()
         windowAvoider.start()
         trackHideDock()
         trackAppearance()
         trackHoverKeys()
+        trackRectangleGap()
         FlyoutController.shared.previewCloseDelay = { [store] in Double(store.settings.previewCloseDelayMs) / 1000 }
         installTerminationSignalHandler()
         Self.logger.info("launch finished, status item installed")
@@ -121,6 +125,29 @@ final class TaskbarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
             Task { @MainActor in self?.trackHoverKeys() }
         }
         HoverKeyTap.shared.isAllowed = enabled
+    }
+
+    /// Rectangle 간격 설정이 바뀔 때마다 Rectangle에 반영합니다. 처음 호출할 때도 현재 설정을 반영합니다.
+    private func trackRectangleGap() {
+        _ = withObservationTracking {
+            store.settings.rectangleGap
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.trackRectangleGap() }
+        }
+        applyRectangleGap()
+    }
+
+    /// 켜져 있으면 Rectangle 아래쪽 간격을 가장 높은 작업표시줄 높이로 맞춥니다.
+    /// 꺼져 있으면 이 앱이 맞춰 둔 간격만 지우고, 사용자가 직접 넣은 값은 그대로 둡니다.
+    private func applyRectangleGap() {
+        if store.settings.rectangleGap {
+            guard let height = reservations.values.max() else { return }
+            RectangleGap.apply(height)
+            managesRectangleGap = true
+        } else if managesRectangleGap {
+            RectangleGap.apply(nil)
+            managesRectangleGap = false
+        }
     }
 
     /// SIGTERM을 일반 종료 경로로 보내 독을 되돌린 뒤 끝냅니다.

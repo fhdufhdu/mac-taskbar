@@ -48,6 +48,12 @@ struct SettingsView: View {
                 Toggle("호버 단축키(Q·W) 사용", isOn: $store.settings.hoverKeysEnabled)
                 Toggle("자기 화면에 있는 창만 표시", isOn: $store.settings.showOnlyOwnScreenWindows)
             }
+            Section("다른 앱") {
+                Toggle(isOn: $store.settings.rectangleGap) {
+                    Text("Rectangle과 겹치지 않게 하기")
+                    Text("Rectangle이 창을 작업표시줄 위까지만 놓도록 Rectangle의 아래쪽 화면 간격을 작업표시줄 높이로 맞춥니다. 값이 바뀌면 Rectangle을 다시 실행합니다. 끄면 간격을 0으로 되돌립니다.")
+                }
+            }
             Section("권한") {
                 permissionRow(title: "손쉬운 사용", granted: accessibilityGranted) {
                     AccessibilityPermission.openSettings()

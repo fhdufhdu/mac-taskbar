@@ -95,3 +95,10 @@ import Testing
     let off = try JSONDecoder().decode(TaskbarSettings.self, from: Data(#"{"hoverKeysEnabled":false}"#.utf8))
     #expect(!off.hoverKeysEnabled)
 }
+
+@Test func rectangleGapMissingKeyIsFalse() throws {
+    let decoded = try JSONDecoder().decode(TaskbarSettings.self, from: Data(#"{"showLabels":false}"#.utf8))
+    #expect(!decoded.rectangleGap)
+    let on = try JSONDecoder().decode(TaskbarSettings.self, from: Data(#"{"rectangleGap":true}"#.utf8))
+    #expect(on.rectangleGap)
+}
