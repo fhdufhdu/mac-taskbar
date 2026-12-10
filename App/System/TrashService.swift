@@ -1,4 +1,5 @@
 import AppKit
+import CoreServices
 import Observation
 import OSLog
 import os
@@ -14,18 +15,25 @@ enum TrashStatus: Equatable, Sendable {
     case denied
 }
 
-/// 휴지통 상태를 5초마다 읽고, 열기·비우기·파일 버리기를 합니다. 자동화 권한이 없으면 읽기를 멈춥니다.
+/// 휴지통 상태를 읽고, 열기·비우기·파일 버리기를 합니다. 자동화 권한이 없으면 읽기를 멈춥니다.
+/// 홈 휴지통 폴더가 바뀌거나 볼륨이 연결·해제되면 다시 읽고, 놓친 변화(다른 볼륨의 휴지통 등)에 대비해 60초마다도 읽습니다.
+/// 휴지통 폴더를 감시하지 못하면 5초마다 읽습니다.
 @MainActor @Observable
 final class TrashService {
     private nonisolated static let logger = Logger(subsystem: "app.taskbar.Taskbar", category: "trash")
     private nonisolated static let readFailureLogged = OSAllocatedUnfairLock(initialState: false)
-    private static let interval = Duration.seconds(5)
+    private static let watchedInterval = Duration.seconds(60)
+    private static let unwatchedInterval = Duration.seconds(5)
+    private static let changeDebounce = Duration.milliseconds(300)
 
     /// 마지막으로 읽은 상태입니다. 아직 읽지 않았으면 nil입니다.
     private(set) var status: TrashStatus?
 
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var activationObserver: (any NSObjectProtocol)?
+    @ObservationIgnored private var volumeObservers: [any NSObjectProtocol] = []
+    @ObservationIgnored private var trashWatcher: FSEventStreamRef?
+    @ObservationIgnored private var changeTask: Task<Void, Never>?
 
     /// 비우기 메뉴를 켤 상태입니다. 상태를 모르거나 읽지 못했을 때도 켜 두어 비우기를 눌렀을 때 권한 안내를 볼 수 있게 합니다.
     var canEmpty: Bool { status != .empty }
@@ -54,7 +62,7 @@ final class TrashService {
         }
     }
 
-    /// 폴링을 시작하고, 앱이 활성화될 때마다 `retryIfDenied`를 부릅니다.
+    /// 읽기를 시작하고, 앱이 활성화될 때마다 `retryIfDenied`를 부릅니다.
     func start() {
         if activationObserver == nil {
             activationObserver = NotificationCenter.default.addObserver(
@@ -63,12 +71,58 @@ final class TrashService {
                 MainActor.assumeIsolated { self?.retryIfDenied() }
             }
         }
+        startWatching()
         guard task == nil else { return }
         task = Task { [weak self] in
             while !Task.isCancelled {
                 guard let self, await self.refresh() else { return }
-                try? await Task.sleep(for: Self.interval)
+                try? await Task.sleep(for: self.trashWatcher == nil ? Self.unwatchedInterval : Self.watchedInterval)
             }
+        }
+    }
+
+    /// 홈 휴지통 폴더의 항목 변화와 볼륨 연결·해제를 감시합니다.
+    private func startWatching() {
+        if volumeObservers.isEmpty {
+            let center = NSWorkspace.shared.notificationCenter
+            volumeObservers = [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification].map { name in
+                center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.trashDidChange() }
+                }
+            }
+        }
+        guard trashWatcher == nil else { return }
+        let path = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".Trash").path
+        // 이 서비스는 앱이 끝날 때까지 살아 있어 소유하지 않는 참조로 넘깁니다.
+        var context = FSEventStreamContext(
+            version: 0, info: Unmanaged.passUnretained(self).toOpaque(), retain: nil, release: nil, copyDescription: nil)
+        let callback: FSEventStreamCallback = { _, info, _, _, _, _ in
+            guard let info else { return }
+            let service = Unmanaged<TrashService>.fromOpaque(info).takeUnretainedValue()
+            MainActor.assumeIsolated { service.trashDidChange() }
+        }
+        guard let stream = FSEventStreamCreate(
+            nil, callback, &context, [path] as CFArray, FSEventStreamEventId(kFSEventStreamEventIdSinceNow), 0,
+            FSEventStreamCreateFlags(kFSEventStreamCreateFlagNone))
+        else { return }
+        FSEventStreamSetDispatchQueue(stream, .main)
+        guard FSEventStreamStart(stream) else {
+            Self.logger.notice("trash folder not watchable; reading every 5s")
+            FSEventStreamInvalidate(stream)
+            FSEventStreamRelease(stream)
+            return
+        }
+        trashWatcher = stream
+    }
+
+    /// 짧은 시간 안에 온 변화를 모아 한 번 읽습니다.
+    private func trashDidChange() {
+        guard status != .denied else { return }
+        changeTask?.cancel()
+        changeTask = Task { [weak self] in
+            try? await Task.sleep(for: Self.changeDebounce)
+            guard !Task.isCancelled, let self else { return }
+            await self.refresh()
         }
     }
 

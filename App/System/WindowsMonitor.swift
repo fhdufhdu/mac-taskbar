@@ -23,8 +23,10 @@ struct WindowInfo: Sendable, Identifiable {
 /// 손쉬운 사용 권한이 없으면 창이 없는 것으로 다룬다.
 @MainActor
 final class WindowsMonitor {
-    private static let tick = Duration.seconds(1)
-    private static let rescanTicks = 5
+    private static let rescanInterval = Duration.seconds(30)
+    /// 손쉬운 사용 권한이 바뀌면 오는 분산 알림입니다. 알림 직후에는 권한 값이 아직 바뀌지 않았을 수 있어 잠시 뒤에 확인합니다.
+    private static let permissionChanged = Notification.Name("com.apple.accessibility.api")
+    private static let permissionSettle = Duration.seconds(1)
     private static let debounce = Duration.milliseconds(50)
     private static let appNotifications = [
         kAXWindowCreatedNotification, kAXUIElementDestroyedNotification,
@@ -34,12 +36,13 @@ final class WindowsMonitor {
     private static let windowNotifications = [
         kAXWindowMiniaturizedNotification, kAXWindowDeminiaturizedNotification,
         kAXUIElementDestroyedNotification, kAXTitleChangedNotification,
-        kAXMovedNotification,
+        kAXMovedNotification, kAXResizedNotification,
     ]
 
     private var apps: @MainActor () -> [RunningApp] = { [] }
     private var task: Task<Void, Never>?
     private var debounceTask: Task<Void, Never>?
+    private var permissionObserver: (any NSObjectProtocol)?
     private lazy var registry = AXAppObserverRegistry(
         notifications: WindowsMonitor.appNotifications,
         handler: { [weak self] pid, _, _ in self?.schedule(pid: pid) },
@@ -54,19 +57,23 @@ final class WindowsMonitor {
     /// 창 목록을 다시 읽어 보관한 뒤마다 부릅니다.
     var onChange: (@MainActor () -> Void)?
 
-    /// 앱마다 손쉬운 사용 알림을 받아 그 앱의 창만 다시 읽는다. 놓친 알림에 대비해 5초마다 전체를 다시 읽는다.
+    /// 앱마다 손쉬운 사용 알림을 받아 그 앱의 창만 다시 읽는다. 앱이 활성화되면 그 앱을 다시 읽고,
+    /// 놓친 알림과 권한 회수에 대비해 30초마다 전체를 다시 읽는다. 권한을 얻으면 바로 전체를 읽는다.
     /// 읽기는 메인 액터 밖에서 한다.
     func start(apps: @escaping @MainActor () -> [RunningApp]) {
         stop()
         self.apps = apps
+        permissionObserver = DistributedNotificationCenter.default().addObserver(
+            forName: Self.permissionChanged, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.permissionMayHaveChanged() }
+        }
         task = Task { [weak self] in
-            var ticks = 0
             while !Task.isCancelled {
                 guard let self else { return }
-                let justGranted = self.syncObservers()
-                if justGranted || ticks % Self.rescanTicks == 0 { await self.rescanAll() }
-                ticks += 1
-                try? await Task.sleep(for: Self.tick)
+                _ = self.syncObservers()
+                await self.rescanAll()
+                try? await Task.sleep(for: Self.rescanInterval)
             }
         }
     }
@@ -74,14 +81,25 @@ final class WindowsMonitor {
     func stop() {
         task?.cancel()
         task = nil
+        permissionObserver.map(DistributedNotificationCenter.default().removeObserver)
+        permissionObserver = nil
         debounceTask?.cancel()
         debounceTask = nil
         removeAllObservers()
     }
 
-    /// 실행 중인 앱 목록이 바뀐 뒤 부른다. 앱에 맞춰 관찰자를 더하고 뺀다.
+    /// 실행 중인 앱 목록이 바뀐 뒤 부른다. 앱에 맞춰 관찰자를 더하고 빼고, 활성 앱의 창을 다시 읽는다.
     func appsDidChange() {
-        _ = syncObservers()
+        if syncObservers() { Task { await rescanAll() } }
+        if AccessibilityPermission.isGranted, let active = apps().first(where: \.isActive) { schedule(pid: active.pid) }
+    }
+
+    private func permissionMayHaveChanged() {
+        Task { [weak self] in
+            try? await Task.sleep(for: Self.permissionSettle)
+            guard let self, self.syncObservers() else { return }
+            await self.rescanAll()
+        }
     }
 
     /// 관찰자를 현재 앱 목록에 맞춘다. 권한을 막 얻었으면 true를 돌려준다.
