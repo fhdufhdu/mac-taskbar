@@ -180,8 +180,9 @@ final class TaskbarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         loginItem.state = LaunchAtLogin.isEnabled ? .on : .off
     }
 
+    /// 메뉴가 닫힌 다음 실행 루프에서 설정 창을 엽니다. 메뉴 추적 중에는 앱 활성화가 무시될 수 있습니다.
     @objc private func openSettings() {
-        settingsWindow.show()
+        DispatchQueue.main.async { [weak self] in self?.settingsWindow.show() }
     }
 
     @objc private func openAccessibilitySettings() {

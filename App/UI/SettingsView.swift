@@ -192,7 +192,7 @@ final class SettingsWindowController {
         self.restoreDock = restoreDock
     }
 
-    /// 창이 없으면 만들고, 있으면 앞으로 가져옵니다.
+    /// 창이 없으면 만들고, 있으면 앞으로 가져옵니다. 앱 활성화가 받아들여지지 않아도 창은 다른 앱 창 위로 올립니다.
     func show() {
         if window == nil {
             let hosting = NSHostingController(rootView: SettingsView(store: store, restoreDock: restoreDock) { [weak self] notification in
@@ -208,5 +208,6 @@ final class SettingsWindowController {
         }
         NSApp.activate()
         window?.makeKeyAndOrderFront(nil)
+        window?.orderFrontRegardless()
     }
 }
