@@ -22,6 +22,10 @@ final class WindowsFlyoutModel {
     @ObservationIgnored private let provider = ThumbnailProvider()
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
     @ObservationIgnored private var ticks = 0
+    /// 닫기를 눌러 카드에서 먼저 뺀 창입니다. 창 목록에서 실제로 사라지면 지우고,
+    /// 저장 확인 등으로 `closingGrace` 안에 닫히지 않으면 카드를 되살립니다.
+    @ObservationIgnored private var closing: Set<String> = []
+    private static let closingGrace = Duration.seconds(2)
     @ObservationIgnored weak var host: NSView?
 
     init(
@@ -57,7 +61,9 @@ final class WindowsFlyoutModel {
     private func tick() async -> Bool {
         defer { ticks += 1 }
         if ticks > 0, host?.window?.isVisible != true { return false }
-        let latest = source()
+        let read = source()
+        closing.formIntersection(read.map(\.id))
+        let latest = read.filter { !closing.contains($0.id) }
         if latest.isEmpty {
             FlyoutController.shared.close(owner: owner)
             return false
@@ -97,7 +103,21 @@ final class WindowsFlyoutModel {
     }
 
     /// 창의 닫기 버튼을 누릅니다.
+    /// 카드는 바로 빼고, 남은 창이 없으면 플라이아웃을 닫습니다.
     func close(_ window: WindowInfo) {
+        closing.insert(window.id)
+        HoverKeyTap.shared.leave(owner: "window:\(window.id)")
+        Task { [weak self] in
+            try? await Task.sleep(for: Self.closingGrace)
+            self?.closing.remove(window.id)
+        }
+        let remaining = windows.filter { $0.id != window.id }
+        if remaining.isEmpty {
+            FlyoutController.shared.close(owner: owner)
+        } else {
+            thumbnails[window.id] = nil
+            Task { await applyWindowSetChange(remaining) }
+        }
         Task.detached {
             guard let button = window.element.element(kAXCloseButtonAttribute) else {
                 logger.error("close: no close button for \(window.title, privacy: .private)")
@@ -123,7 +143,9 @@ final class WindowsFlyoutModel {
         HoverKeyTap.shared.enter(.init(owner: keyOwner, kind: .previewWindow, rect: rect) { [weak self] action in
             switch action {
             case .closeWindow: self?.close(window)
-            case .quitApp: pids.forEach { AppActions.quit(pid: $0, force: false) }
+            case .quitApp:
+                pids.forEach { AppActions.quit(pid: $0, force: false) }
+                if let owner = self?.owner { FlyoutController.shared.close(owner: owner) }
             }
         })
     }
