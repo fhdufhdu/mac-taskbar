@@ -168,8 +168,6 @@ private struct BadgeView: View {
 
     private var badgeSize: CGFloat { isCompact ? TaskbarMetrics.badgeSizeCompact : DesignTokens.badgeSize }
 
-    private var ring: CGFloat { isCompact ? TaskbarMetrics.badgeRingCompact : TaskbarMetrics.badgeRing }
-
     var body: some View {
         Group {
             if let text {
@@ -183,9 +181,7 @@ private struct BadgeView: View {
                 Circle().fill(Theme.swiftUIColor(DesignTokens.badgeBg)).frame(width: TaskbarMetrics.badgeDotSize, height: TaskbarMetrics.badgeDotSize)
             }
         }
-        .padding(ring)
-        .background(Capsule().fill(Theme.swiftUIColor(DesignTokens.taskbarBgSolid)))
-        .offset(x: offsetX - ring, y: offsetY - ring)
+        .offset(x: offsetX, y: offsetY)
         .fixedSize()
     }
 

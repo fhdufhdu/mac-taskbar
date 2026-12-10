@@ -28,8 +28,6 @@ enum TaskbarMetrics {
     static let badgeSizeCompact: CGFloat = 12
     static let badgePaddingX: CGFloat = 4
     static let badgePaddingXCompact: CGFloat = 3
-    static let badgeRing: CGFloat = 2
-    static let badgeRingCompact: CGFloat = 1
     static let badgeDotSize: CGFloat = 8
 
     /// tokens.json `shadow` 그룹의 그림자입니다. `blur`는 CSS 흐림 반지름이고 알파는 라이트·다크 순서입니다.
