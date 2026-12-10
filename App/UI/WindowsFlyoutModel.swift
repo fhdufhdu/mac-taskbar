@@ -6,7 +6,7 @@ import TaskbarCore
 
 private let logger = Logger(subsystem: "app.taskbar.Taskbar", category: "windows-flyout")
 
-/// 창 미리보기와 창 목록 플라이아웃이 함께 쓰는 상태입니다. 열려 있는 동안 1초마다 창 목록과 썸네일을 새로 읽습니다.
+/// 창 미리보기와 창 목록 플라이아웃이 함께 쓰는 상태입니다. 보이기 전에 첫 썸네일을 읽고, 열려 있는 동안 1초마다 창 목록과 썸네일을 새로 읽습니다.
 @MainActor @Observable
 final class WindowsFlyoutModel {
     let appName: String
@@ -22,6 +22,9 @@ final class WindowsFlyoutModel {
     @ObservationIgnored private let provider = ThumbnailProvider()
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
     @ObservationIgnored private var ticks = 0
+    @ObservationIgnored private var firstLoad: Task<Void, Never>?
+    /// 첫 창 목록·썸네일 읽기가 끝났으면 true입니다.
+    @ObservationIgnored private(set) var isLoaded = false
     /// 닫기를 눌러 카드에서 먼저 뺀 창입니다. 창 목록에서 실제로 사라지면 지우고,
     /// 저장 확인 등으로 `closingGrace` 안에 닫히지 않으면 카드를 되살립니다.
     @ObservationIgnored private var closing: Set<String> = []
@@ -43,12 +46,26 @@ final class WindowsFlyoutModel {
         thumbSize = WindowsFlyout.thumbSize(count: initial.count, on: screen)
     }
 
-    /// 새로 읽기를 시작합니다. 패널이 보이지 않게 되거나 `stop()`을 부르면 멈춥니다.
+    /// 첫 창 목록·썸네일 읽기를 시작하고 그 작업을 돌려줍니다. 이미 시작했으면 같은 작업을 돌려줍니다.
+    func beginLoading() -> Task<Void, Never> {
+        if let firstLoad { return firstLoad }
+        let task = Task { [weak self] in
+            _ = await self?.tick()
+            self?.isLoaded = true
+        }
+        firstLoad = task
+        return task
+    }
+
+    /// 첫 읽기가 끝난 뒤 1초마다 새로 읽습니다. 패널이 보이지 않게 되거나 `stop()`을 부르면 멈춥니다.
     func start() {
+        guard refreshTask == nil else { return }
+        let first = beginLoading()
         refreshTask = Task { [weak self] in
+            await first.value
             while !Task.isCancelled {
-                guard let keepGoing = await self?.tick(), keepGoing else { return }
                 try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled, let keepGoing = await self?.tick(), keepGoing else { return }
             }
         }
     }
@@ -158,13 +175,26 @@ final class WindowsFlyoutModel {
     }
 }
 
-/// 첫 클릭이 창 활성화에 쓰이지 않고 바로 컨트롤에 전달되며, 플라이아웃이 닫힐 때 알림을 받는 호스팅 뷰입니다.
-final class FlyoutHostingView<Content: View>: NSHostingView<Content>, FlyoutDismissible {
+/// 첫 클릭이 창 활성화에 쓰이지 않고 바로 컨트롤에 전달되며, 플라이아웃이 보이기 전에 내용을 채우고, 닫힐 때 알림을 받는 호스팅 뷰입니다.
+final class FlyoutHostingView<Content: View>: NSHostingView<Content>, FlyoutDismissible, FlyoutPreparing {
     var onDismiss: (() -> Void)?
+    /// 패널에 붙을 때 부릅니다.
+    var onAttach: (() -> Void)?
+    var onPrepare: (() -> Task<Void, Never>)?
+    var preparedCheck: () -> Bool = { true }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window != nil { onAttach?() }
+    }
+
     func flyoutDidDismiss() { onDismiss?() }
+
+    func beginPreparing() -> Task<Void, Never>? { onPrepare?() }
+
+    var isPrepared: Bool { preparedCheck() }
 }
 
 /// 앱 버튼의 창 플라이아웃 내용을 만듭니다. 화면 기록 권한이 있으면 썸네일, 없으면 창 제목 목록입니다.
@@ -183,13 +213,15 @@ enum WindowsFlyout {
             view = host(WindowListFlyoutView(model: model), model: model)
         }
         model.host = view
-        model.start()
         return view
     }
 
     private static func host<Content: View>(_ root: Content, model: WindowsFlyoutModel) -> NSView {
         let view = FlyoutHostingView(rootView: root)
         view.onDismiss = { [weak model] in model?.stop() }
+        view.onAttach = { [weak model] in model?.start() }
+        view.onPrepare = { [weak model] in model?.beginLoading() ?? Task {} }
+        view.preparedCheck = { [weak model] in model?.isLoaded ?? true }
         return view
     }
 

@@ -196,9 +196,13 @@ final class FlyoutController {
         current.onClosed?(givesKeyBack)
     }
 
+    /// 미리보기 내용이 덜 채워졌을 때 열기 지연 뒤에 더 기다리는 최대 시간입니다.
+    private static let prepareTimeout = Duration.milliseconds(500)
+
     // MARK: 호버 규칙
 
     /// 포인터가 owner의 버튼 위에 올라왔을 때 부릅니다. `delay`초 뒤에 `makeContent()`로 만든 플라이아웃을 엽니다.
+    /// 내용은 기다리기 시작할 때 만들어 미리 채웁니다. 지연이 끝나도 덜 채워졌으면 `prepareTimeout`까지 더 기다렸다가 엽니다.
     /// 같은 owner의 플라이아웃이 이미 열려 있으면 닫기 예약만 취소합니다. 다른 owner의 이름표는 바로 닫습니다.
     /// 다른 owner의 미리보기가 열려 있으면 그 미리보기를 닫힘 지연 동안 그대로 두었다가 새 플라이아웃으로 바로 바꿉니다.
     /// 미리보기로 가는 길에 이웃 버튼을 스쳐도 닫힘 지연 안에 미리보기에 닿으면 계속 열려 있습니다.
@@ -220,14 +224,25 @@ final class FlyoutController {
         let wait = keepsOtherPreview ? max(previewCloseDelay(), DesignTokens.Motion.fast) : delay
         openTask?.cancel()
         openTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(wait))
-            // 지연이 0이어도 한 번 양보해, 같은 순간에 들어온 다음 호버가 이 예약을 먼저 대체할 수 있게 합니다.
-            await Task.yield()
+            let content = makeContent()
+            let preparing = content as? FlyoutPreparing
+            let loading = preparing?.beginPreparing()
+            let deadline = ContinuousClock.now + .seconds(wait) + Self.prepareTimeout
+            await withTaskCancellationHandler {
+                try? await Task.sleep(for: .seconds(wait))
+                // 지연이 0이어도 한 번 양보해, 같은 순간에 들어온 다음 호버가 이 예약을 먼저 대체할 수 있게 합니다.
+                await Task.yield()
+                while let preparing, !preparing.isPrepared, !Task.isCancelled, ContinuousClock.now < deadline {
+                    try? await Task.sleep(for: .milliseconds(10))
+                }
+            } onCancel: {
+                loading?.cancel()
+            }
             guard !Task.isCancelled, let self, hover.fire(owner) else { return }
-            // 이전 플라이아웃의 갱신 작업을 새 내용이 시작되기 전에 멈춥니다. 열려 있던 미리보기는 새 플라이아웃과 겹쳐 사라집니다.
+            // 열려 있던 미리보기는 새 플라이아웃과 겹쳐 사라집니다.
             let swapping = presented != nil
             if swapping { dismissAnimated() } else { dismissImmediately() }
-            show(content: makeContent(), anchor: anchor, barTop: barTop, on: screen, kind: kind, owner: owner, rises: !swapping)
+            show(content: content, anchor: anchor, barTop: barTop, on: screen, kind: kind, owner: owner, rises: !swapping)
         }
     }
 
@@ -489,4 +504,12 @@ private final class FillView: NSView {
             layer?.backgroundColor = Theme.color(color).cgColor
         }
     }
+}
+
+/// 보이기 전에 채울 내용이 있는 플라이아웃 내용 뷰입니다.
+@MainActor
+protocol FlyoutPreparing: AnyObject {
+    /// 내용 채우기를 시작하고 그 작업을 돌려줍니다.
+    func beginPreparing() -> Task<Void, Never>?
+    var isPrepared: Bool { get }
 }
