@@ -32,6 +32,9 @@ enum Theme {
         }
     }
 
+    /// 플라이아웃이 열릴 때 쓰는 배경 재질입니다. 앱이 설정 값을 넣어 둡니다.
+    static var backgroundMaterial: BackgroundMaterial = .acrylic
+
     static var reduceTransparency: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency }
     static var increaseContrast: Bool { NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast }
     static var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }

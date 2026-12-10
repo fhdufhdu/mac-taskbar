@@ -75,10 +75,29 @@ private final class LayerView: NSView {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 }
 
-/// SwiftUI에서 쓰는 `AcrylicView`입니다.
-struct AcrylicBackground: NSViewRepresentable {
+/// 반투명 배경 뷰를 재질에 맞게 만듭니다.
+@MainActor
+enum Surface {
+    /// `material`이 Liquid Glass면 시스템 유리 효과를, Acrylic이면 `tint`를 쓴 `AcrylicView`를 돌려줍니다.
+    static func make(_ material: BackgroundMaterial, tint: ThemedColor, cornerRadius: CGFloat = 0) -> NSView {
+        switch material {
+        case .acrylic:
+            return AcrylicView(tint: tint)
+        case .liquidGlass:
+            let glass = NSGlassEffectView()
+            glass.style = .regular
+            glass.cornerRadius = cornerRadius
+            glass.tintColor = Theme.color(tint)
+            return glass
+        }
+    }
+}
+
+/// SwiftUI에서 쓰는 반투명 배경입니다. 재질이 바뀌면 뷰를 새로 만들도록 부르는 쪽에서 `.id(material)`을 붙입니다.
+struct SurfaceBackground: NSViewRepresentable {
+    let material: BackgroundMaterial
     let tint: ThemedColor
 
-    func makeNSView(context: Context) -> AcrylicView { AcrylicView(tint: tint) }
-    func updateNSView(_ view: AcrylicView, context: Context) {}
+    func makeNSView(context: Context) -> NSView { Surface.make(material, tint: tint) }
+    func updateNSView(_ view: NSView, context: Context) {}
 }

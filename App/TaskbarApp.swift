@@ -107,14 +107,15 @@ final class TaskbarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if hide { dockController.apply() } else { dockController.restore() }
     }
 
-    /// 모양 설정이 바뀔 때마다 앱 외형에 반영합니다. 처음 호출할 때도 현재 설정을 반영합니다.
+    /// 모양·배경 재질 설정이 바뀔 때마다 앱 외형에 반영합니다. 처음 호출할 때도 현재 설정을 반영합니다.
     private func trackAppearance() {
-        let mode = withObservationTracking {
-            store.settings.appearance
+        let (mode, material) = withObservationTracking {
+            (store.settings.appearance, store.settings.backgroundMaterial)
         } onChange: { [weak self] in
             Task { @MainActor in self?.trackAppearance() }
         }
         Theme.apply(mode)
+        Theme.backgroundMaterial = material
     }
 
     /// 호버 단축키 설정이 바뀔 때마다 키 입력 탭에 반영합니다. 처음 호출할 때도 현재 설정을 반영합니다.

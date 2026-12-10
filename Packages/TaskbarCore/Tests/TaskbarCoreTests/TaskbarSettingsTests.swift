@@ -102,3 +102,12 @@ import Testing
     let on = try JSONDecoder().decode(TaskbarSettings.self, from: Data(#"{"rectangleGap":true}"#.utf8))
     #expect(on.rectangleGap)
 }
+
+@Test func backgroundMaterialDefaultsToAcrylic() throws {
+    let missing = try JSONDecoder().decode(TaskbarSettings.self, from: Data(#"{"showLabels":false}"#.utf8))
+    #expect(missing.backgroundMaterial == .acrylic)
+    let unknown = try JSONDecoder().decode(TaskbarSettings.self, from: Data(#"{"backgroundMaterial":"paper"}"#.utf8))
+    #expect(unknown.backgroundMaterial == .acrylic)
+    let glass = try JSONDecoder().decode(TaskbarSettings.self, from: Data(#"{"backgroundMaterial":"liquidGlass"}"#.utf8))
+    #expect(glass.backgroundMaterial == .liquidGlass)
+}

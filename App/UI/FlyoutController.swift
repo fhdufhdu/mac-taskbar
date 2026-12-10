@@ -393,7 +393,8 @@ private final class FlyoutChrome: NSView {
         card.addSubview(clip)
 
         let background: NSView = Theme.reduceTransparency
-            ? FillView(color: DesignTokens.flyoutBgSolid) : AcrylicView(tint: DesignTokens.flyoutBg)
+            ? FillView(color: DesignTokens.flyoutBgSolid)
+            : Surface.make(Theme.backgroundMaterial, tint: DesignTokens.flyoutBg, cornerRadius: radius)
         background.frame = clip.bounds
         background.autoresizingMask = [.width, .height]
         clip.addSubview(background)

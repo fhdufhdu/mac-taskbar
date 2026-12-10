@@ -33,6 +33,11 @@ struct SettingsView: View {
                     Text("다크").tag(AppearanceMode.dark)
                 }
                 .pickerStyle(.segmented)
+                Picker("배경 재질", selection: $store.settings.backgroundMaterial) {
+                    Text("Acrylic").tag(BackgroundMaterial.acrylic)
+                    Text("Liquid Glass").tag(BackgroundMaterial.liquidGlass)
+                }
+                .pickerStyle(.segmented)
                 Picker("버튼 정렬", selection: $store.settings.alignment) {
                     Text("왼쪽").tag(Alignment.leading)
                     Text("가운데").tag(Alignment.center)

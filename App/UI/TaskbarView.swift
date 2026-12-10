@@ -313,7 +313,9 @@ struct TaskbarView: View {
             if Theme.reduceTransparency {
                 Theme.swiftUIColor(DesignTokens.taskbarBgSolid)
             } else {
-                AcrylicBackground(tint: DesignTokens.taskbarBg)
+                let material = store.settings.settings.backgroundMaterial
+                SurfaceBackground(material: material, tint: DesignTokens.taskbarBg)
+                    .id(material)
             }
             Rectangle()
                 .fill(Theme.swiftUIStroke(DesignTokens.taskbarStroke))

@@ -15,6 +15,11 @@ public enum AppearanceMode: String, Codable, Sendable {
     case system, light, dark
 }
 
+/// 작업표시줄과 플라이아웃의 배경 재질이다.
+public enum BackgroundMaterial: String, Codable, Sendable {
+    case acrylic, liquidGlass
+}
+
 /// 사용자가 바꿀 수 있는 설정 값이다. 저장된 JSON에 없는 키는 기본값으로 읽는다.
 public struct TaskbarSettings: Codable, Equatable, Sendable {
     public var hideDock: Bool
@@ -36,6 +41,7 @@ public struct TaskbarSettings: Codable, Equatable, Sendable {
     public var hoverKeysEnabled: Bool
     /// Rectangle의 아래쪽 화면 간격을 작업표시줄 높이로 맞출지 여부이다.
     public var rectangleGap: Bool
+    public var backgroundMaterial: BackgroundMaterial
 
     public static let previewDelayRange = 0...2000
     public static let defaultPreviewDelayMs = 500
@@ -55,7 +61,8 @@ public struct TaskbarSettings: Codable, Equatable, Sendable {
         previewCloseDelayMs: Int = TaskbarSettings.defaultPreviewCloseDelayMs,
         appearance: AppearanceMode = .system,
         hoverKeysEnabled: Bool = true,
-        rectangleGap: Bool = false
+        rectangleGap: Bool = false,
+        backgroundMaterial: BackgroundMaterial = .acrylic
     ) {
         self.hideDock = hideDock
         self.showOnlyOwnScreenWindows = showOnlyOwnScreenWindows
@@ -67,6 +74,7 @@ public struct TaskbarSettings: Codable, Equatable, Sendable {
         self.appearance = appearance
         self.hoverKeysEnabled = hoverKeysEnabled
         self.rectangleGap = rectangleGap
+        self.backgroundMaterial = backgroundMaterial
     }
 
     public init(from decoder: any Decoder) throws {
@@ -85,5 +93,7 @@ public struct TaskbarSettings: Codable, Equatable, Sendable {
         appearance = (try? container.decodeIfPresent(AppearanceMode.self, forKey: .appearance)) ?? defaults.appearance
         hoverKeysEnabled = try container.decodeIfPresent(Bool.self, forKey: .hoverKeysEnabled) ?? defaults.hoverKeysEnabled
         rectangleGap = try container.decodeIfPresent(Bool.self, forKey: .rectangleGap) ?? defaults.rectangleGap
+        backgroundMaterial = (try? container.decodeIfPresent(BackgroundMaterial.self, forKey: .backgroundMaterial))
+            ?? defaults.backgroundMaterial
     }
 }
