@@ -392,19 +392,11 @@ private final class FlyoutChrome: NSView {
         clip.layer?.masksToBounds = true
         card.addSubview(clip)
 
-        let solid = isTooltip || Theme.reduceTransparency
-        if !solid {
-            let effect = NSVisualEffectView(frame: clip.bounds)
-            effect.material = .hudWindow
-            effect.blendingMode = .behindWindow
-            effect.state = .active
-            effect.autoresizingMask = [.width, .height]
-            clip.addSubview(effect)
-        }
-        let tint = FillView(color: solid ? DesignTokens.flyoutBgSolid : DesignTokens.flyoutBg)
-        tint.frame = clip.bounds
-        tint.autoresizingMask = [.width, .height]
-        clip.addSubview(tint)
+        let background: NSView = Theme.reduceTransparency
+            ? FillView(color: DesignTokens.flyoutBgSolid) : AcrylicView(tint: DesignTokens.flyoutBg)
+        background.frame = clip.bounds
+        background.autoresizingMask = [.width, .height]
+        clip.addSubview(background)
 
         content.frame = clip.bounds
         content.autoresizingMask = [.width, .height]

@@ -313,8 +313,7 @@ struct TaskbarView: View {
             if Theme.reduceTransparency {
                 Theme.swiftUIColor(DesignTokens.taskbarBgSolid)
             } else {
-                VisualEffectBackground()
-                Theme.swiftUIColor(DesignTokens.taskbarBg)
+                AcrylicBackground(tint: DesignTokens.taskbarBg)
             }
             Rectangle()
                 .fill(Theme.swiftUIStroke(DesignTokens.taskbarStroke))
@@ -329,16 +328,4 @@ private struct AppAreaClip: Shape {
         Path(CGRect(x: rect.minX, y: rect.minY - TaskbarMetrics.dragLift, width: rect.width,
                     height: rect.height + TaskbarMetrics.dragLift))
     }
-}
-
-private struct VisualEffectBackground: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSVisualEffectView {
-        let view = NSVisualEffectView()
-        view.material = .hudWindow
-        view.blendingMode = .behindWindow
-        view.state = .active
-        return view
-    }
-
-    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
 }
