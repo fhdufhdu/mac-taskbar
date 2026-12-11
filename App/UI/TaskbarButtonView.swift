@@ -25,8 +25,11 @@ struct TaskbarButtonView: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var isHovering = false
     @State private var isPressed = false
+    /// 주의 표시 깜빡임에서 짙은 쪽이면 true입니다.
+    @State private var attentionPhaseOn = true
 
     private var isCompact: Bool { sizeClass == .compact }
+    private var activeIndicatorWidth: CGFloat { isCompact ? DesignTokens.indicatorWidthActiveCompact : DesignTokens.indicatorWidthActive }
     private var iconSize: CGFloat { isCompact ? DesignTokens.iconSizeCompact : DesignTokens.iconSize }
     private var minWidth: CGFloat { isCompact ? DesignTokens.buttonMinWidthCompact : DesignTokens.buttonMinWidth }
     private var paddingX: CGFloat { isCompact ? DesignTokens.buttonPaddingXCompact : DesignTokens.buttonPaddingX }
@@ -42,8 +45,9 @@ struct TaskbarButtonView: View {
         ZStack(alignment: .bottom) {
             background
             content
-            if item.isRunning { indicator }
+            if !item.windows.isEmpty || item.needsAttention { indicator }
         }
+        .task(id: item.needsAttention) { await flashAttention() }
         .frame(width: frame.width, height: frame.height)
         .shadow(
             color: .black.opacity(isDragging ? (colorScheme == .dark ? TaskbarMetrics.shadowTooltip.darkAlpha : TaskbarMetrics.shadowTooltip.lightAlpha) : 0),
@@ -104,6 +108,11 @@ struct TaskbarButtonView: View {
     private var background: some View {
         ZStack {
             RoundedRectangle(cornerRadius: DesignTokens.radiusSm).fill(fillColor)
+            if item.needsAttention {
+                RoundedRectangle(cornerRadius: DesignTokens.radiusSm)
+                    .fill(Theme.swiftUIColor(DesignTokens.attentionBg))
+                    .opacity(attentionPhaseOn ? 1 : 0)
+            }
             if item.isFrontmost {
                 RoundedRectangle(cornerRadius: DesignTokens.radiusSm)
                     .strokeBorder(Theme.swiftUIStroke(DesignTokens.buttonStroke), lineWidth: 1)
@@ -132,7 +141,7 @@ struct TaskbarButtonView: View {
         Image(nsImage: store.icon(for: item))
             .resizable()
             .interpolation(.high)
-            .frame(width: iconSize, height: iconSize)
+            .macIconFrame(iconSize)
             .opacity(isQuitting ? TaskbarMetrics.quittingIconOpacity : 1)
             .scaleEffect(isPressed ? 0.9 : 1)
             .animation(motion(DesignTokens.Motion.fast), value: isPressed)
@@ -145,14 +154,43 @@ struct TaskbarButtonView: View {
             }
     }
 
+    /// 주의를 요청한 앱은 맨 앞 앱보다 넓은 빨간 막대를 그립니다. 막대는 깜빡이지 않습니다.
     private var indicator: some View {
         Capsule()
-            .fill(Theme.swiftUIColor(item.isFrontmost ? DesignTokens.accent : DesignTokens.indicatorRest))
+            .fill(Theme.swiftUIColor(indicatorColor))
             .frame(
-                width: item.isFrontmost ? DesignTokens.indicatorWidthActive : DesignTokens.indicatorWidthRest,
-                height: DesignTokens.indicatorHeight)
-            .padding(.bottom, DesignTokens.space2)
+                width: indicatorWidth,
+                height: isCompact ? DesignTokens.indicatorHeightCompact : DesignTokens.indicatorHeight)
+            .padding(.bottom, TaskbarMetrics.indicatorBottomInset)
             .animation(motion(DesignTokens.Motion.normal), value: item.isFrontmost)
+            .animation(motion(DesignTokens.Motion.normal), value: item.needsAttention)
+    }
+
+    private var indicatorWidth: CGFloat {
+        if item.needsAttention {
+            return isCompact ? DesignTokens.indicatorWidthAttentionCompact : DesignTokens.indicatorWidthAttention
+        }
+        return item.isFrontmost ? activeIndicatorWidth : DesignTokens.indicatorWidthRest
+    }
+
+    private var indicatorColor: ThemedColor {
+        if item.needsAttention { return DesignTokens.attentionIndicator }
+        return item.isFrontmost ? DesignTokens.accent : DesignTokens.indicatorRest
+    }
+
+    /// Windows처럼 사용자가 그 앱으로 전환할 때까지 주의 채움을 투명과 빨강 사이로 되풀이합니다.
+    /// 동작 줄이기가 켜져 있으면 깜빡이지 않고 짙은 채로 둡니다.
+    private func flashAttention() async {
+        attentionPhaseOn = true
+        guard item.needsAttention, !Theme.reduceMotion else { return }
+        attentionPhaseOn = false
+        while !Task.isCancelled {
+            withAnimation(.easeOut(duration: TaskbarMetrics.attentionRise)) { attentionPhaseOn = true }
+            try? await Task.sleep(for: .seconds(TaskbarMetrics.attentionRise + TaskbarMetrics.attentionHold))
+            guard !Task.isCancelled else { break }
+            withAnimation(.easeIn(duration: TaskbarMetrics.attentionFall)) { attentionPhaseOn = false }
+            try? await Task.sleep(for: .seconds(TaskbarMetrics.attentionFall + TaskbarMetrics.attentionRest))
+        }
     }
 
     private func motion(_ duration: Double) -> Animation? {
@@ -172,7 +210,7 @@ private struct BadgeView: View {
         Group {
             if let text {
                 Text(text)
-                    .font(.system(size: isCompact ? TaskbarMetrics.badgeFontSizeCompact : TaskbarMetrics.badgeFontSize, weight: .bold))
+                    .font(.system(size: isCompact ? TaskbarMetrics.badgeFontSizeCompact : TaskbarMetrics.badgeFontSize, weight: .semibold))
                     .foregroundStyle(Theme.swiftUIColor(DesignTokens.badgeFg))
                     .padding(.horizontal, isCompact ? TaskbarMetrics.badgePaddingXCompact : TaskbarMetrics.badgePaddingX)
                     .frame(minWidth: badgeSize, minHeight: badgeSize)

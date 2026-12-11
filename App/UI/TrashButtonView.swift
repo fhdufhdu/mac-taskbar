@@ -33,9 +33,12 @@ struct TrashButtonView: View {
                 RoundedRectangle(cornerRadius: DesignTokens.radiusSm)
                     .strokeBorder(Theme.swiftUIColor(DesignTokens.accent), lineWidth: 1)
             }
-            Image(systemName: store.trash.symbolName)
-                .font(.system(size: DesignTokens.iconSizeSmall))
-                .foregroundStyle(Theme.swiftUIColor(DesignTokens.textPrimary))
+            let iconSize = sizeClass == .compact ? DesignTokens.iconSizeCompact : DesignTokens.iconSize
+            Image(nsImage: store.trash.icon)
+                .resizable()
+                .interpolation(.high)
+                .macIconFrame(iconSize)
+                .accessibilityHidden(true)
         }
         .frame(width: frame.width, height: frame.height)
         .contentShape(Rectangle())

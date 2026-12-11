@@ -2,7 +2,7 @@ import Foundation
 import OSLog
 import TaskbarCore
 
-/// 진짜 독의 자동 가리기를 켜고(지연 1000초) 원래 값으로 되돌린다.
+/// 진짜 독의 자동 가리기를 켜고(지연 1000초, 아이콘 16pt) 원래 값으로 되돌린다.
 @MainActor
 final class DockAutohideController {
     private nonisolated static let logger = Logger(subsystem: "app.taskbar.Taskbar", category: "dock")
@@ -36,7 +36,7 @@ final class DockAutohideController {
         defaults.removeObject(forKey: Self.originalKey)
     }
 
-    /// "독 복원" 버튼용입니다. 저장된 원래 값이 있으면 그 값으로 되돌리고, 없는데 독 설정이 숨김 값 그대로이면 두 키를 지워 기본 상태로 돌립니다.
+    /// "독 복원" 버튼용입니다. 저장된 원래 값이 있으면 그 값으로 되돌리고, 없는데 독 설정이 숨김 값 그대로이면 세 키를 지워 기본 상태로 돌립니다.
     func emergencyRestore() {
         if savedOriginal != nil {
             restore()
@@ -59,12 +59,14 @@ final class DockAutohideController {
     private nonisolated static func readDockPrefs() -> DockPrefsSnapshot {
         let autohide = CFPreferencesCopyAppValue("autohide" as CFString, dockDomain as CFString) as? NSNumber
         let delay = CFPreferencesCopyAppValue("autohide-delay" as CFString, dockDomain as CFString) as? NSNumber
-        return DockPrefsSnapshot(autohide: autohide?.boolValue, autohideDelay: delay?.doubleValue)
+        let tileSize = CFPreferencesCopyAppValue("tilesize" as CFString, dockDomain as CFString) as? NSNumber
+        return DockPrefsSnapshot(autohide: autohide?.boolValue, autohideDelay: delay?.doubleValue, tileSize: tileSize?.doubleValue)
     }
 
     private nonisolated static func writeDockPrefs(_ values: DockPrefsSnapshot) {
         CFPreferencesSetAppValue("autohide" as CFString, values.autohide.map { $0 as NSNumber }, dockDomain as CFString)
         CFPreferencesSetAppValue("autohide-delay" as CFString, values.autohideDelay.map { $0 as NSNumber }, dockDomain as CFString)
+        CFPreferencesSetAppValue("tilesize" as CFString, values.tileSize.map { $0 as NSNumber }, dockDomain as CFString)
         CFPreferencesAppSynchronize(dockDomain as CFString)
     }
 

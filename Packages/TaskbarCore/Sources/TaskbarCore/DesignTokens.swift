@@ -26,8 +26,8 @@ public enum DesignTokens {
         light: RGBA(r: 243 / 255, g: 243 / 255, b: 243 / 255, a: 1),
         dark: RGBA(r: 32 / 255, g: 32 / 255, b: 32 / 255, a: 1))
     public static let taskbarBg = ThemedColor(
-        light: RGBA(r: 238 / 255, g: 238 / 255, b: 238 / 255, a: 0.85),
-        dark: RGBA(r: 28 / 255, g: 28 / 255, b: 28 / 255, a: 0.85))
+        light: RGBA(r: 243 / 255, g: 243 / 255, b: 243 / 255, a: 0.9),
+        dark: RGBA(r: 32 / 255, g: 32 / 255, b: 32 / 255, a: 0.96))
     public static let taskbarBgSolid = ThemedColor(
         light: RGBA(r: 238 / 255, g: 238 / 255, b: 238 / 255, a: 1),
         dark: RGBA(r: 28 / 255, g: 28 / 255, b: 28 / 255, a: 1))
@@ -36,19 +36,19 @@ public enum DesignTokens {
         dark: RGBA(r: 255 / 255, g: 255 / 255, b: 255 / 255, a: 0.08))
     public static let buttonHover = ThemedColor(
         light: RGBA(r: 255 / 255, g: 255 / 255, b: 255 / 255, a: 0.7),
-        dark: RGBA(r: 255 / 255, g: 255 / 255, b: 255 / 255, a: 0.06))
+        dark: RGBA(r: 255 / 255, g: 255 / 255, b: 255 / 255, a: 0.0588))
     public static let buttonActive = ThemedColor(
         light: RGBA(r: 255 / 255, g: 255 / 255, b: 255 / 255, a: 0.7),
-        dark: RGBA(r: 255 / 255, g: 255 / 255, b: 255 / 255, a: 0.06))
+        dark: RGBA(r: 255 / 255, g: 255 / 255, b: 255 / 255, a: 0.0588))
     public static let buttonActiveHover = ThemedColor(
         light: RGBA(r: 255 / 255, g: 255 / 255, b: 255 / 255, a: 0.95),
         dark: RGBA(r: 255 / 255, g: 255 / 255, b: 255 / 255, a: 0.1))
     public static let buttonPressed = ThemedColor(
-        light: RGBA(r: 255 / 255, g: 255 / 255, b: 255 / 255, a: 0.35),
-        dark: RGBA(r: 255 / 255, g: 255 / 255, b: 255 / 255, a: 0.03))
+        light: RGBA(r: 249 / 255, g: 249 / 255, b: 249 / 255, a: 0.302),
+        dark: RGBA(r: 255 / 255, g: 255 / 255, b: 255 / 255, a: 0.0314))
     public static let buttonStroke = ThemedColor(
-        light: RGBA(r: 0 / 255, g: 0 / 255, b: 0 / 255, a: 0.06),
-        dark: RGBA(r: 255 / 255, g: 255 / 255, b: 255 / 255, a: 0.07))
+        light: RGBA(r: 0 / 255, g: 0 / 255, b: 0 / 255, a: 0.0588),
+        dark: RGBA(r: 255 / 255, g: 255 / 255, b: 255 / 255, a: 0.0706))
     public static let indicatorRest = ThemedColor(
         light: RGBA(r: 122 / 255, g: 122 / 255, b: 122 / 255, a: 1),
         dark: RGBA(r: 158 / 255, g: 158 / 255, b: 158 / 255, a: 1))
@@ -65,29 +65,32 @@ public enum DesignTokens {
         light: RGBA(r: 26 / 255, g: 26 / 255, b: 26 / 255, a: 1),
         dark: RGBA(r: 255 / 255, g: 255 / 255, b: 255 / 255, a: 1))
     public static let textSecondary = ThemedColor(
-        light: RGBA(r: 92 / 255, g: 92 / 255, b: 92 / 255, a: 1),
-        dark: RGBA(r: 197 / 255, g: 197 / 255, b: 197 / 255, a: 1))
+        light: RGBA(r: 95 / 255, g: 95 / 255, b: 95 / 255, a: 1),
+        dark: RGBA(r: 207 / 255, g: 207 / 255, b: 207 / 255, a: 1))
     public static let textDisabled = ThemedColor(
-        light: RGBA(r: 160 / 255, g: 160 / 255, b: 160 / 255, a: 1),
-        dark: RGBA(r: 110 / 255, g: 110 / 255, b: 110 / 255, a: 1))
+        light: RGBA(r: 159 / 255, g: 159 / 255, b: 159 / 255, a: 1),
+        dark: RGBA(r: 121 / 255, g: 121 / 255, b: 121 / 255, a: 1))
     public static let flyoutBg = ThemedColor(
-        light: RGBA(r: 249 / 255, g: 249 / 255, b: 249 / 255, a: 0.92),
-        dark: RGBA(r: 44 / 255, g: 44 / 255, b: 44 / 255, a: 0.94))
+        light: RGBA(r: 252 / 255, g: 252 / 255, b: 252 / 255, a: 0.85),
+        dark: RGBA(r: 44 / 255, g: 44 / 255, b: 44 / 255, a: 0.96))
     public static let flyoutBgSolid = ThemedColor(
         light: RGBA(r: 249 / 255, g: 249 / 255, b: 249 / 255, a: 1),
         dark: RGBA(r: 44 / 255, g: 44 / 255, b: 44 / 255, a: 1))
     public static let flyoutStroke = ThemedColor(
-        light: RGBA(r: 0 / 255, g: 0 / 255, b: 0 / 255, a: 0.06),
-        dark: RGBA(r: 255 / 255, g: 255 / 255, b: 255 / 255, a: 0.09))
+        light: RGBA(r: 0 / 255, g: 0 / 255, b: 0 / 255, a: 0.0588),
+        dark: RGBA(r: 0 / 255, g: 0 / 255, b: 0 / 255, a: 0.2))
     public static let itemHover = ThemedColor(
-        light: RGBA(r: 0 / 255, g: 0 / 255, b: 0 / 255, a: 0.04),
-        dark: RGBA(r: 255 / 255, g: 255 / 255, b: 255 / 255, a: 0.06))
+        light: RGBA(r: 0 / 255, g: 0 / 255, b: 0 / 255, a: 0.0353),
+        dark: RGBA(r: 255 / 255, g: 255 / 255, b: 255 / 255, a: 0.0588))
     public static let itemPressed = ThemedColor(
-        light: RGBA(r: 0 / 255, g: 0 / 255, b: 0 / 255, a: 0.025),
-        dark: RGBA(r: 255 / 255, g: 255 / 255, b: 255 / 255, a: 0.04))
+        light: RGBA(r: 0 / 255, g: 0 / 255, b: 0 / 255, a: 0.0235),
+        dark: RGBA(r: 255 / 255, g: 255 / 255, b: 255 / 255, a: 0.0392))
     public static let divider = ThemedColor(
-        light: RGBA(r: 0 / 255, g: 0 / 255, b: 0 / 255, a: 0.08),
-        dark: RGBA(r: 255 / 255, g: 255 / 255, b: 255 / 255, a: 0.08))
+        light: RGBA(r: 0 / 255, g: 0 / 255, b: 0 / 255, a: 0.2),
+        dark: RGBA(r: 255 / 255, g: 255 / 255, b: 255 / 255, a: 0.2))
+    public static let menuSeparator = ThemedColor(
+        light: RGBA(r: 0 / 255, g: 0 / 255, b: 0 / 255, a: 0.0588),
+        dark: RGBA(r: 255 / 255, g: 255 / 255, b: 255 / 255, a: 0.0824))
     public static let thumbPlaceholder = ThemedColor(
         light: RGBA(r: 227 / 255, g: 227 / 255, b: 227 / 255, a: 1),
         dark: RGBA(r: 58 / 255, g: 58 / 255, b: 58 / 255, a: 1))
@@ -95,8 +98,14 @@ public enum DesignTokens {
         light: RGBA(r: 26 / 255, g: 26 / 255, b: 26 / 255, a: 1),
         dark: RGBA(r: 255 / 255, g: 255 / 255, b: 255 / 255, a: 1))
     public static let focusInner = ThemedColor(
-        light: RGBA(r: 255 / 255, g: 255 / 255, b: 255 / 255, a: 1),
-        dark: RGBA(r: 0 / 255, g: 0 / 255, b: 0 / 255, a: 1))
+        light: RGBA(r: 255 / 255, g: 255 / 255, b: 255 / 255, a: 0.7),
+        dark: RGBA(r: 0 / 255, g: 0 / 255, b: 0 / 255, a: 0.7))
+    public static let attentionBg = ThemedColor(
+        light: RGBA(r: 238 / 255, g: 189 / 255, b: 184 / 255, a: 1),
+        dark: RGBA(r: 146 / 255, g: 86 / 255, b: 92 / 255, a: 1))
+    public static let attentionIndicator = ThemedColor(
+        light: RGBA(r: 196 / 255, g: 56 / 255, b: 31 / 255, a: 1),
+        dark: RGBA(r: 255 / 255, g: 171 / 255, b: 179 / 255, a: 1))
     public static let badgeBg = ThemedColor(
         light: RGBA(r: 196 / 255, g: 43 / 255, b: 28 / 255, a: 1),
         dark: RGBA(r: 196 / 255, g: 43 / 255, b: 28 / 255, a: 1))
@@ -106,6 +115,9 @@ public enum DesignTokens {
     public static let closeHover = ThemedColor(
         light: RGBA(r: 196 / 255, g: 43 / 255, b: 28 / 255, a: 1),
         dark: RGBA(r: 196 / 255, g: 43 / 255, b: 28 / 255, a: 1))
+    public static let closeHoverFg = ThemedColor(
+        light: RGBA(r: 255 / 255, g: 255 / 255, b: 255 / 255, a: 1),
+        dark: RGBA(r: 255 / 255, g: 255 / 255, b: 255 / 255, a: 1))
 
     public static let allColors: [String: ThemedColor] = [
         "surface": surface,
@@ -130,12 +142,16 @@ public enum DesignTokens {
         "itemHover": itemHover,
         "itemPressed": itemPressed,
         "divider": divider,
+        "menuSeparator": menuSeparator,
         "thumbPlaceholder": thumbPlaceholder,
         "focusOuter": focusOuter,
         "focusInner": focusInner,
+        "attentionBg": attentionBg,
+        "attentionIndicator": attentionIndicator,
         "badgeBg": badgeBg,
         "badgeFg": badgeFg,
         "closeHover": closeHover,
+        "closeHoverFg": closeHoverFg,
     ]
 
     public static let space2: CGFloat = 2
@@ -148,23 +164,27 @@ public enum DesignTokens {
     public static let radiusFull: CGFloat = 9999
     public static let taskbarHeight: CGFloat = 48
     public static let buttonHeight: CGFloat = 40
-    public static let buttonMinWidth: CGFloat = 44
+    public static let buttonMinWidth: CGFloat = 40
     public static let buttonMaxWidth: CGFloat = 200
     public static let buttonPaddingX: CGFloat = 10
     public static let iconSize: CGFloat = 24
     public static let iconSizeSmall: CGFloat = 16
     public static let indicatorWidthRest: CGFloat = 6
     public static let indicatorWidthActive: CGFloat = 16
+    public static let indicatorWidthActiveCompact: CGFloat = 12
+    public static let indicatorWidthAttention: CGFloat = 28
+    public static let indicatorWidthAttentionCompact: CGFloat = 20
     public static let indicatorHeight: CGFloat = 3
+    public static let indicatorHeightCompact: CGFloat = 2
     public static let thumbWidth: CGFloat = 224
     public static let thumbHeight: CGFloat = 126
     public static let menuItemHeight: CGFloat = 32
-    public static let menuMinWidth: CGFloat = 220
+    public static let menuMinWidth: CGFloat = 280
     public static let closeSize: CGFloat = 24
     public static let badgeSize: CGFloat = 16
     public static let taskbarHeightCompact: CGFloat = 32
     public static let buttonHeightCompact: CGFloat = 28
-    public static let buttonMinWidthCompact: CGFloat = 32
+    public static let buttonMinWidthCompact: CGFloat = 26
     public static let buttonPaddingXCompact: CGFloat = 8
     public static let iconSizeCompact: CGFloat = 16
     public static let acrylicBlur: CGFloat = 30
@@ -187,7 +207,11 @@ public enum DesignTokens {
         "iconSizeSmall": iconSizeSmall,
         "indicatorWidthRest": indicatorWidthRest,
         "indicatorWidthActive": indicatorWidthActive,
+        "indicatorWidthActiveCompact": indicatorWidthActiveCompact,
+        "indicatorWidthAttention": indicatorWidthAttention,
+        "indicatorWidthAttentionCompact": indicatorWidthAttentionCompact,
         "indicatorHeight": indicatorHeight,
+        "indicatorHeightCompact": indicatorHeightCompact,
         "thumbWidth": thumbWidth,
         "thumbHeight": thumbHeight,
         "menuItemHeight": menuItemHeight,

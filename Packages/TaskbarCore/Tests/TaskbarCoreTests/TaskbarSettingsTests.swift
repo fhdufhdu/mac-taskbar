@@ -103,11 +103,34 @@ import Testing
     #expect(on.rectangleGap)
 }
 
-@Test func backgroundMaterialDefaultsToAcrylic() throws {
-    let missing = try JSONDecoder().decode(TaskbarSettings.self, from: Data(#"{"showLabels":false}"#.utf8))
-    #expect(missing.backgroundMaterial == .acrylic)
-    let unknown = try JSONDecoder().decode(TaskbarSettings.self, from: Data(#"{"backgroundMaterial":"paper"}"#.utf8))
-    #expect(unknown.backgroundMaterial == .acrylic)
-    let glass = try JSONDecoder().decode(TaskbarSettings.self, from: Data(#"{"backgroundMaterial":"liquidGlass"}"#.utf8))
-    #expect(glass.backgroundMaterial == .liquidGlass)
+
+@Test func flyoutAppearancesDefaultToTaskbar() throws {
+    let missing = try JSONDecoder().decode(TaskbarSettings.self, from: Data("{}".utf8))
+    #expect(missing.menuAppearance == .taskbar)
+    #expect(missing.previewAppearance == .taskbar)
+    let json = #"{"menuAppearance":"light","previewAppearance":"sepia"}"#
+    let decoded = try JSONDecoder().decode(TaskbarSettings.self, from: Data(json.utf8))
+    #expect(decoded.menuAppearance == .light)
+    #expect(decoded.previewAppearance == .taskbar)
 }
+
+
+@Test func taskbarColorPerModeKeepsBaseAlpha() throws {
+    let json = ##"{"taskbarColorLight":"#FF0000","taskbarColorDark":"blue"}"##
+    let settings = try JSONDecoder().decode(TaskbarSettings.self, from: Data(json.utf8))
+    #expect(settings.taskbarColorLight == "#FF0000")
+    #expect(settings.taskbarColorDark == nil)
+    let base = ThemedColor(light: RGBA(r: 0.5, g: 0.5, b: 0.5, a: 0.85), dark: RGBA(r: 0.1, g: 0.1, b: 0.1, a: 0.85))
+    let color = settings.taskbarColor(base)
+    #expect(color.light == RGBA(r: 1, g: 0, b: 0, a: 0.85))
+    #expect(color.dark == base.dark)
+}
+
+@Test func hexRoundTripsAndContrast() {
+    #expect(RGBA(hex: "#1A2B3C")?.hex == "#1A2B3C")
+    #expect(RGBA(hex: "12345") == nil)
+    let black = RGBA(r: 0, g: 0, b: 0, a: 1), white = RGBA(r: 1, g: 1, b: 1, a: 1)
+    #expect(abs(RGBA.contrastRatio(black, white) - 21) < 0.001)
+}
+
+

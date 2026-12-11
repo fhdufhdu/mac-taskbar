@@ -14,8 +14,10 @@ struct MenuItem {
     var title: String
     var isEnabled = true
     var isChecked = false
-    /// 왼쪽 16pt 슬롯에 그리는 SF Symbol 이름입니다. 체크가 있으면 체크가 우선합니다.
+    /// 왼쪽 16pt 슬롯에 그리는 SF Symbol 이름입니다. 체크와 `leadingImage`가 우선합니다.
     var leadingSymbol: String?
+    /// 왼쪽 16pt 슬롯에 그리는 그림(앱 아이콘 등)입니다. 체크가 있으면 체크가 우선합니다.
+    var leadingImage: NSImage?
     /// 오른쪽에 `text-secondary`로 그리는 보조 글자입니다.
     var trailingText: String?
     var action: (@MainActor () -> Void)?
@@ -35,13 +37,16 @@ struct MenuItem {
 enum MenuEntry {
     case item(MenuItem)
     case separator
+    /// 아래 항목 묶음의 제목입니다. 고를 수 없는 회색 작은 글자로 그립니다.
+    case header(String)
 }
 
-/// 화면에 보이는 줄 하나입니다. `item`이 nil이면 구분선입니다.
+/// 화면에 보이는 줄 하나입니다. `item`과 `header`가 모두 nil이면 구분선입니다.
 struct MenuRow: Identifiable {
     /// 항목 위치(`"0"`, `"1"`, ...)입니다.
     let id: String
     let item: MenuItem?
+    var header: String?
 }
 
 /// 우클릭 메뉴 패널 하나의 상태와 키보드 조작입니다. 하위 메뉴는 부모 항목 오른쪽의 별도 패널(자식 `MenuModel`)로 엽니다.
@@ -102,7 +107,11 @@ final class MenuModel {
 
     var rows: [MenuRow] {
         entries.enumerated().map { index, entry in
-            if case .item(let item) = entry { MenuRow(id: String(index), item: item) } else { MenuRow(id: String(index), item: nil) }
+            switch entry {
+            case .item(let item): MenuRow(id: String(index), item: item)
+            case .separator: MenuRow(id: String(index), item: nil)
+            case .header(let title): MenuRow(id: String(index), item: nil, header: title)
+            }
         }
     }
 
@@ -234,7 +243,7 @@ final class MenuModel {
         var height: CGFloat = 0
         for row in rows {
             if row.id == id { break }
-            height += row.item == nil ? MenuMetrics.separatorHeight : DesignTokens.menuItemHeight
+            height += row.item == nil && row.header == nil ? MenuMetrics.separatorHeight : DesignTokens.menuItemHeight
         }
         return height
     }
@@ -265,10 +274,18 @@ struct MenuFlyoutView: View {
             ForEach(model.rows) { row in
                 if let item = row.item {
                     MenuItemRow(model: model, row: row, item: item)
+                } else if let header = row.header {
+                    Text(header)
+                        .font(.system(size: TaskbarMetrics.captionFontSize))
+                        .foregroundStyle(Theme.swiftUIColor(DesignTokens.textSecondary))
+                        .padding(.horizontal, DesignTokens.space12)
+                        .frame(maxWidth: .infinity, minHeight: DesignTokens.menuItemHeight, alignment: .leading)
+                        .accessibilityAddTraits(.isHeader)
                 } else {
                     Rectangle()
-                        .fill(Theme.swiftUIColor(DesignTokens.divider))
+                        .fill(Theme.swiftUIColor(DesignTokens.menuSeparator))
                         .frame(height: 1)
+                        .padding(.horizontal, -DesignTokens.space4)
                         .padding(.vertical, DesignTokens.space4)
                         .accessibilityHidden(true)
                 }
@@ -360,6 +377,11 @@ private struct MenuItemRow: View {
     @ViewBuilder private var slot: some View {
         if item.isChecked {
             Image(systemName: "checkmark").font(.system(size: 11, weight: .semibold))
+        } else if let image = item.leadingImage {
+            Image(nsImage: image)
+                .resizable()
+                .interpolation(.high)
+                .frame(width: MenuMetrics.leadingSlotWidth, height: MenuMetrics.leadingSlotWidth)
         } else if let symbol = item.leadingSymbol {
             Image(systemName: symbol).font(.system(size: 12))
         }

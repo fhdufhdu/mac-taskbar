@@ -39,9 +39,14 @@ final class TrashService {
     var canEmpty: Bool { status != .empty }
 
     /// 아이콘 이름입니다. 항목이 있을 때만 채운 휴지통을 씁니다.
-    var symbolName: String {
-        if case .full = status { return "trash.fill" }
-        return "trash"
+    private static let dockBundle = Bundle(path: "/System/Library/CoreServices/Dock.app")
+
+    /// 독의 밝은 반투명 휴지통 아이콘입니다. 비었는지에 따라 빈 휴지통과 찬 휴지통을 고르고, 독 리소스가 없으면 AppKit 기본 아이콘을 씁니다.
+    var icon: NSImage {
+        let isFull = if case .full = status { true } else { false }
+        return Self.dockBundle?.image(forResource: isFull ? "trashfull" : "trashempty")
+            ?? NSImage(named: isFull ? NSImage.trashFullName : NSImage.trashEmptyName)
+            ?? NSImage()
     }
 
     /// 접근성 값입니다. 상태를 모르면 nil입니다.

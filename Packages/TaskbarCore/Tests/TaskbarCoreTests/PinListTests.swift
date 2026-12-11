@@ -72,8 +72,8 @@ struct PinListTests {
         #expect(PinList(bundleIDs: ["a", "b", "a"]).bundleIDs == ["a", "b"])
     }
 
-    // 버튼 4개(폭 44, 간격 2, x 12부터), 고정 3개.
-    private let dropFrames = (0..<4).map { CGRect(x: 12 + CGFloat($0) * 46, y: 4, width: 44, height: 40) }
+    // 버튼 4개(폭 40, 간격 4, x 12부터), 고정 3개.
+    private let dropFrames = (0..<4).map { CGRect(x: 12 + CGFloat($0) * 44, y: 4, width: 40, height: 40) }
 
     @Test func dropBeforeFirst() {
         #expect(PinList.dropIndex(dragX: 14, buttonFrames: dropFrames, pinnedCount: 3) == 0)
@@ -93,24 +93,24 @@ struct PinListTests {
     }
 
     @Test func dropAreaEndsAtPinDivider() {
-        // 고정 2개(12, 58), 구분선 x 106, 비고정 2개(111, 157)
-        let frames = [12, 58, 111, 157].map { CGRect(x: CGFloat($0), y: 4, width: 44, height: 40) }
-        #expect(PinList.dropIndex(dragX: 104, buttonFrames: frames, pinnedCount: 2, pinDividerX: 106) == 2)
-        #expect(PinList.dropIndex(dragX: 107, buttonFrames: frames, pinnedCount: 2, pinDividerX: 106) == 2)
-        // 구분선 오른쪽 여백(첫 비고정 버튼 왼쪽 끝 111)까지도 고정 목록 끝입니다.
-        #expect(PinList.dropIndex(dragX: 111, buttonFrames: frames, pinnedCount: 2, pinDividerX: 106) == 2)
-        #expect(PinList.dropIndex(dragX: 112, buttonFrames: frames, pinnedCount: 2, pinDividerX: 106) == nil)
-        #expect(PinList.dropIndex(dragX: 140, buttonFrames: frames, pinnedCount: 2, pinDividerX: 106) == nil)
+        // 고정 2개(12, 56), 구분선 x 100, 비고정 2개(105, 149)
+        let frames = [12, 56, 105, 149].map { CGRect(x: CGFloat($0), y: 4, width: 40, height: 40) }
+        #expect(PinList.dropIndex(dragX: 98, buttonFrames: frames, pinnedCount: 2, pinDividerX: 100) == 2)
+        #expect(PinList.dropIndex(dragX: 102, buttonFrames: frames, pinnedCount: 2, pinDividerX: 100) == 2)
+        // 구분선 오른쪽 여백(첫 비고정 버튼 왼쪽 끝 105)까지도 고정 목록 끝입니다.
+        #expect(PinList.dropIndex(dragX: 105, buttonFrames: frames, pinnedCount: 2, pinDividerX: 100) == 2)
+        #expect(PinList.dropIndex(dragX: 106, buttonFrames: frames, pinnedCount: 2, pinDividerX: 100) == nil)
+        #expect(PinList.dropIndex(dragX: 140, buttonFrames: frames, pinnedCount: 2, pinDividerX: 100) == nil)
     }
 
     @Test func dropAreaStopsAtTrashDivider() {
-        // 고정만 3개, 휴지통 구분선 x 152: 마지막 버튼 + 버튼 하나(192)가 아니라 구분선까지
+        // 고정만 3개, 휴지통 구분선 x 152: 마지막 버튼 + 버튼 하나(180)가 아니라 구분선까지
         #expect(PinList.dropIndex(dragX: 150, buttonFrames: dropFrames, pinnedCount: 3, trashDividerX: 152) == 3)
         #expect(PinList.dropIndex(dragX: 160, buttonFrames: dropFrames, pinnedCount: 3, trashDividerX: 152) == nil)
     }
 
     @Test func dropAreaWithNoPinsIsFirstButtonOnly() {
-        let frames = [12, 58].map { CGRect(x: CGFloat($0), y: 4, width: 44, height: 40) }
+        let frames = [12, 56].map { CGRect(x: CGFloat($0), y: 4, width: 40, height: 40) }
         #expect(PinList.dropIndex(dragX: 40, buttonFrames: frames, pinnedCount: 0) == 0)
         #expect(PinList.dropIndex(dragX: 80, buttonFrames: frames, pinnedCount: 0) == nil)
     }

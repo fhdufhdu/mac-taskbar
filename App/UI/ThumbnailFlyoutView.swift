@@ -21,9 +21,20 @@ struct ThumbnailFlyoutView: View {
 private struct ThumbnailCard: View {
     let model: WindowsFlyoutModel
     let window: WindowInfo
+    /// 썸네일이 들어갈 수 있는 가장 큰 상자입니다.
     let thumbSize: CGSize
     @State private var isHovering = false
     @State private var isPressed = false
+
+    /// 머리줄(아이콘, 제목, 닫기 버튼)이 들어갈 카드 안쪽 최소 너비입니다.
+    private static let minContentWidth: CGFloat = 120
+
+    /// `thumbSize` 안에 창 비율대로 맞춘 썸네일 크기입니다. 최소화된 창이나 프레임을 모르는 창은 `thumbSize` 그대로입니다.
+    private var imageSize: CGSize {
+        guard !window.isMinimized, let frame = window.frame, frame.width > 0, frame.height > 0 else { return thumbSize }
+        let scale = min(thumbSize.width / frame.width, thumbSize.height / frame.height)
+        return CGSize(width: (frame.width * scale).rounded(), height: (frame.height * scale).rounded())
+    }
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
@@ -59,9 +70,10 @@ private struct ThumbnailCard: View {
             }
             .frame(height: DesignTokens.closeSize)
             thumbnail
+                .frame(maxWidth: .infinity)
         }
         .padding(DesignTokens.space4)
-        .frame(width: thumbSize.width + 2 * DesignTokens.space4)
+        .frame(width: max(imageSize.width, Self.minContentWidth) + 2 * DesignTokens.space4)
         .background(RoundedRectangle(cornerRadius: DesignTokens.radiusSm).fill(fill))
         .contentShape(Rectangle())
     }
@@ -84,7 +96,7 @@ private struct ThumbnailCard: View {
                     .foregroundStyle(Theme.swiftUIColor(DesignTokens.textSecondary))
             }
         }
-        .frame(width: thumbSize.width, height: thumbSize.height)
+        .frame(width: imageSize.width, height: imageSize.height)
         .clipShape(RoundedRectangle(cornerRadius: DesignTokens.radiusSm))
         .accessibilityHidden(true)
     }
@@ -101,7 +113,7 @@ private struct CloseButton: View {
         Button(action: action) {
             Image(systemName: "xmark")
                 .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(isHovering ? Theme.swiftUIColor(DesignTokens.badgeFg) : Theme.swiftUIColor(DesignTokens.textPrimary))
+                .foregroundStyle(isHovering ? Theme.swiftUIColor(DesignTokens.closeHoverFg) : Theme.swiftUIColor(DesignTokens.textPrimary))
                 .frame(width: DesignTokens.closeSize, height: DesignTokens.closeSize)
                 .background(
                     RoundedRectangle(cornerRadius: DesignTokens.radiusSm)

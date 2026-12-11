@@ -1,0 +1,69 @@
+{
+  "fill": {
+    "automatic-gradient": "srgb:0.20000,0.48000,0.96000,1.00000"
+  },
+  "groups": [
+    {
+      "name": "Apps",
+      "layers": [
+        {
+          "image-name": "03-indicator.svg",
+          "name": "Indicator",
+          "glass": true,
+          "fill-specializations": [
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "extended-srgb:1.00000,1.00000,1.00000,1.00000"
+              }
+            }
+          ]
+        },
+        {
+          "image-name": "02-apps.svg",
+          "name": "Apps",
+          "glass": true,
+          "fill-specializations": [
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "extended-srgb:1.00000,1.00000,1.00000,1.00000"
+              }
+            }
+          ]
+        }
+      ],
+      "shadow": {
+        "kind": "layer-color",
+        "opacity": 0.3
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.15
+      }
+    },
+    {
+      "name": "Taskbar",
+      "layers": [
+        {
+          "image-name": "01-taskbar.svg",
+          "name": "Taskbar",
+          "glass": true
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.3
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.3
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": "shared"
+  }
+}

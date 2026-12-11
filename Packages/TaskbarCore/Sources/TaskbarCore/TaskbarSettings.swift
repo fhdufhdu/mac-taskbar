@@ -15,9 +15,9 @@ public enum AppearanceMode: String, Codable, Sendable {
     case system, light, dark
 }
 
-/// 작업표시줄과 플라이아웃의 배경 재질이다.
-public enum BackgroundMaterial: String, Codable, Sendable {
-    case acrylic, liquidGlass
+/// 우클릭 메뉴나 미리보기의 모양이다. `taskbar`면 작업표시줄과 같은 모양을 따른다.
+public enum FlyoutAppearance: String, Codable, Sendable {
+    case taskbar, light, dark
 }
 
 /// 사용자가 바꿀 수 있는 설정 값이다. 저장된 JSON에 없는 키는 기본값으로 읽는다.
@@ -41,11 +41,24 @@ public struct TaskbarSettings: Codable, Equatable, Sendable {
     public var hoverKeysEnabled: Bool
     /// Rectangle의 아래쪽 화면 간격을 작업표시줄 높이로 맞출지 여부이다.
     public var rectangleGap: Bool
-    public var backgroundMaterial: BackgroundMaterial
+    /// 우클릭 메뉴(하위 메뉴 포함)의 모양이다.
+    public var menuAppearance: FlyoutAppearance
+    /// 창 미리보기와 창 목록의 모양이다.
+    public var previewAppearance: FlyoutAppearance
+    /// 라이트 모드 작업표시줄 배경색(`#RRGGBB`)이다. nil이면 기본 색이다.
+    public var taskbarColorLight: String?
+    /// 다크 모드 작업표시줄 배경색(`#RRGGBB`)이다. nil이면 기본 색이다.
+    public var taskbarColorDark: String?
 
     public static let previewDelayRange = 0...2000
     public static let defaultPreviewDelayMs = 500
     public static let defaultPreviewCloseDelayMs = 300
+
+    /// `#RRGGBB` 형식이 아니면 nil(기본 색)로 둔다.
+    private static func validColor(_ value: String??) -> String? {
+        guard let value = value ?? nil, RGBA(hex: value) != nil else { return nil }
+        return value
+    }
 
     private static func clampedDelay(_ value: Int) -> Int {
         min(max(value, previewDelayRange.lowerBound), previewDelayRange.upperBound)
@@ -62,7 +75,10 @@ public struct TaskbarSettings: Codable, Equatable, Sendable {
         appearance: AppearanceMode = .system,
         hoverKeysEnabled: Bool = true,
         rectangleGap: Bool = false,
-        backgroundMaterial: BackgroundMaterial = .acrylic
+        taskbarColorLight: String? = nil,
+        taskbarColorDark: String? = nil,
+        menuAppearance: FlyoutAppearance = .taskbar,
+        previewAppearance: FlyoutAppearance = .taskbar
     ) {
         self.hideDock = hideDock
         self.showOnlyOwnScreenWindows = showOnlyOwnScreenWindows
@@ -74,7 +90,10 @@ public struct TaskbarSettings: Codable, Equatable, Sendable {
         self.appearance = appearance
         self.hoverKeysEnabled = hoverKeysEnabled
         self.rectangleGap = rectangleGap
-        self.backgroundMaterial = backgroundMaterial
+        self.taskbarColorLight = Self.validColor(taskbarColorLight)
+        self.taskbarColorDark = Self.validColor(taskbarColorDark)
+        self.menuAppearance = menuAppearance
+        self.previewAppearance = previewAppearance
     }
 
     public init(from decoder: any Decoder) throws {
@@ -93,7 +112,10 @@ public struct TaskbarSettings: Codable, Equatable, Sendable {
         appearance = (try? container.decodeIfPresent(AppearanceMode.self, forKey: .appearance)) ?? defaults.appearance
         hoverKeysEnabled = try container.decodeIfPresent(Bool.self, forKey: .hoverKeysEnabled) ?? defaults.hoverKeysEnabled
         rectangleGap = try container.decodeIfPresent(Bool.self, forKey: .rectangleGap) ?? defaults.rectangleGap
-        backgroundMaterial = (try? container.decodeIfPresent(BackgroundMaterial.self, forKey: .backgroundMaterial))
-            ?? defaults.backgroundMaterial
+        taskbarColorLight = Self.validColor(try? container.decodeIfPresent(String.self, forKey: .taskbarColorLight))
+        taskbarColorDark = Self.validColor(try? container.decodeIfPresent(String.self, forKey: .taskbarColorDark))
+        menuAppearance = (try? container.decodeIfPresent(FlyoutAppearance.self, forKey: .menuAppearance)) ?? defaults.menuAppearance
+        previewAppearance = (try? container.decodeIfPresent(FlyoutAppearance.self, forKey: .previewAppearance))
+            ?? defaults.previewAppearance
     }
 }

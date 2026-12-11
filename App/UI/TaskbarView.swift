@@ -178,6 +178,7 @@ final class ScreenModel {
 struct TaskbarView: View {
     let store: TaskbarStore
     let model: ScreenModel
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         let _ = store.accessibilityRevision
@@ -224,7 +225,7 @@ struct TaskbarView: View {
                     frame: layout.showDesktopFrame,
                     onHoverChange: tooltipHover(
                         owner: ScreenModel.showDesktopOwner, frame: layout.showDesktopFrame, barHeight: layout.barHeight
-                    ) { "바탕화면 보기" },
+                    ) { "바탕 화면 보기" },
                     onActivate: { model.activate(ScreenModel.showDesktopOwner, store: store) })
                     .offset(x: layout.showDesktopFrame.minX, y: layout.showDesktopFrame.minY)
             }
@@ -310,12 +311,12 @@ struct TaskbarView: View {
 
     private var background: some View {
         ZStack(alignment: .top) {
-            if Theme.reduceTransparency {
-                Theme.swiftUIColor(DesignTokens.taskbarBgSolid)
+            if Theme.prefersSolidSurfaces {
+                Theme.swiftUIColor(store.settings.settings.taskbarColor(DesignTokens.taskbarBgSolid))
             } else {
-                let material = store.settings.settings.backgroundMaterial
-                SurfaceBackground(material: material, tint: DesignTokens.taskbarBg)
-                    .id(material)
+                let tint = store.settings.settings.taskbarColor(DesignTokens.taskbarBg)
+                AcrylicBackground(tint: tint, recipe: .base)
+                    .id("\(tint.light.hex)\(tint.dark.hex)")
             }
             Rectangle()
                 .fill(Theme.swiftUIStroke(DesignTokens.taskbarStroke))

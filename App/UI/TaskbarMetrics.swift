@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import TaskbarCore
 
 /// 작업표시줄 안에서 DesignTokens에 없는 치수입니다. 값은 design/project/README.md와 tokens.json의 `type` 글자 스타일에서 옵니다.
@@ -15,6 +16,15 @@ enum TaskbarMetrics {
     /// 구분선. 작은 단추 모드에서도 같은 크기입니다.
     static let dividerHeight: CGFloat = 24
 
+    /// 실행 표시 막대와 버튼 아래 가장자리 사이 거리입니다. 0이면 막대가 선택 상자 맨 아래에 붙습니다.
+    /// 주의 표시 깜빡임 한 주기입니다. Windows 11 작업표시줄에서 잰 값으로, 빨강으로 바뀌기(0.2초), 빨강 유지(0.85초),
+    /// 투명으로 바뀌기(0.4초), 투명 유지(0.25초) 순서입니다.
+    static let attentionRise = 0.2
+    static let attentionHold = 0.85
+    static let attentionFall = 0.4
+    static let attentionRest = 0.25
+    static let indicatorBottomInset: CGFloat = 0
+
     /// `caption` 글자 스타일(12pt)입니다.
     static let captionFontSize: CGFloat = 12
     static var captionFont: NSFont { NSFont.systemFont(ofSize: captionFontSize) }
@@ -22,8 +32,8 @@ enum TaskbarMetrics {
     /// `body` 글자 스타일(14pt)입니다.
     static let bodyFontSize: CGFloat = 14
 
-    /// `badge` 글자 스타일(10pt Bold)과 작은 단추 모드의 8pt Bold입니다.
-    static let badgeFontSize: CGFloat = 10
+    /// `badge` 글자 스타일(11pt Semibold)과 작은 단추 모드의 8pt Semibold입니다.
+    static let badgeFontSize: CGFloat = 11
     static let badgeFontSizeCompact: CGFloat = 8
     static let badgeSizeCompact: CGFloat = 12
     static let badgePaddingX: CGFloat = 4
@@ -43,4 +53,18 @@ enum TaskbarMetrics {
 
     /// 툴팁 안쪽 여백(Tooltip/README.md): 세로 6pt, 가로는 `space8`입니다.
     static let tooltipPaddingY: CGFloat = 6
+}
+
+extension TaskbarMetrics {
+    /// macOS 앱 아이콘은 1024pt 캔버스 가운데 824pt 크기로 그려져 둘레가 비어 있습니다.
+    /// 이 배율로 키워 그리면 눈에 보이는 아이콘 크기가 `iconSize`와 같아집니다.
+    static let macIconScale: CGFloat = 1024 / 824
+}
+
+extension View {
+    /// macOS 아이콘의 빈 둘레를 감안해 키워 그리고, 배치 크기는 `size`로 유지합니다.
+    func macIconFrame(_ size: CGFloat) -> some View {
+        let drawn = size * TaskbarMetrics.macIconScale
+        return frame(width: drawn, height: drawn).frame(width: size, height: size)
+    }
 }

@@ -12,58 +12,65 @@ enum ContextMenuEntries {
     static func trash(store: TaskbarStore) -> [MenuEntry] {
         store.trash.retryIfDenied()
         return [
-            .item(MenuItem(title: "열기", action: { store.trash.openTrash() })),
+            .item(MenuItem(title: "열기", leadingSymbol: "folder", action: { store.trash.openTrash() })),
             .separator,
-            .item(MenuItem(title: "휴지통 비우기", isEnabled: store.trash.canEmpty, action: { store.trash.emptyTrash() })),
+            .item(MenuItem(
+                title: "휴지통 비우기", isEnabled: store.trash.canEmpty, leadingSymbol: "trash",
+                action: { store.trash.emptyTrash() })),
         ]
     }
 
-    /// 실행 중이 아닌 고정 앱은 열기와 고정 해제만 보입니다.
+    /// 실행 중이 아닌 고정 앱은 앱 이름(열기)과 고정 해제만 보입니다.
     private static func pinnedEntries(_ item: TaskbarItem, store: TaskbarStore) -> [MenuEntry] {
         [
-            .item(MenuItem(title: "열기", action: { AppActions.launch(bundleID: item.id) })),
-            .separator,
+            .item(MenuItem(title: item.name, leadingImage: store.icon(for: item), action: { AppActions.launch(bundleID: item.id) })),
             .item(unpinItem(item, store: store)),
         ]
     }
 
+    /// 위에는 열린 창과 앱 작업을, 작업표시줄에 가까운 아래에는 앱 이름, 고정, 종료를 둡니다.
     private static func runningEntries(_ item: TaskbarItem, store: TaskbarStore, newWindow: NewWindowMenu.Item?) -> [MenuEntry] {
         let pids = store.pids(for: item)
         let infos = store.allWindowInfos(for: item)
         let infosByID = Dictionary(infos.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var entries: [MenuEntry] = []
 
-        for summary in item.windows {
-            let title = summary.isMinimized ? "\(summary.title) (최소화됨)" : summary.title
-            entries.append(.item(MenuItem(title: title, isChecked: summary.isFocused, action: {
-                guard let window = infosByID[summary.id] else { return }
-                window.isMinimized ? AppActions.restore(window) : AppActions.raise(window)
-            })))
+        if !item.windows.isEmpty {
+            entries.append(.header("열린 창"))
+            for summary in item.windows {
+                let title = summary.isMinimized ? "\(summary.title) (최소화됨)" : summary.title
+                entries.append(.item(MenuItem(title: title, isChecked: summary.isFocused, leadingSymbol: "macwindow", action: {
+                    guard let window = infosByID[summary.id] else { return }
+                    window.isMinimized ? AppActions.restore(window) : AppActions.raise(window)
+                })))
+            }
+            entries.append(.separator)
         }
-        if !item.windows.isEmpty { entries.append(.separator) }
 
+        entries.append(.header("작업"))
         if let newWindow {
             entries.append(.item(MenuItem(
                 title: "새 창", leadingSymbol: "plus.rectangle.on.rectangle",
                 action: { AppActions.press(newWindow.element, pid: newWindow.pid) })))
         }
-        entries.append(.item(MenuItem(title: "기본 창 표시", action: {
-            showMainWindow(pid: infos.first?.pid ?? pids.first, windows: infos)
-        })))
+        entries.append(.item(MenuItem(
+            title: "모든 윈도우 보기", isEnabled: AccessibilityPermission.isGranted, leadingSymbol: "rectangle.3.group",
+            action: { AppActions.showAllWindows(infos, pids: pids) })))
+        entries.append(.item(MenuItem(title: "가리기", leadingSymbol: "eye.slash", action: { pids.forEach(AppActions.hide) })))
+        if let url = store.appURL(for: item.id) {
+            entries.append(.item(MenuItem(title: "Finder에서 보기", leadingSymbol: "folder", action: { AppActions.reveal(url) })))
+        }
         entries.append(.separator)
 
-        let options = optionsSubmenu(item, store: store)
-        if !options.isEmpty {
-            entries.append(.item(MenuItem(title: "옵션", submenu: options)))
-            entries.append(.separator)
+        entries.append(.item(MenuItem(title: item.name, leadingImage: store.icon(for: item), action: {
+            showMainWindow(pid: infos.first?.pid ?? pids.first, windows: infos)
+        })))
+        if TaskbarItem.isPinnable(id: item.id) {
+            entries.append(.item(item.isPinned ? unpinItem(item, store: store) : MenuItem(
+                title: "작업표시줄에 고정", leadingSymbol: "pin", action: { store.pins.pin(item.id) })))
         }
-
         entries.append(.item(MenuItem(
-            title: "모든 윈도우 보기", isEnabled: AccessibilityPermission.isGranted,
-            action: { AppActions.showAllWindows(infos, pids: pids) })))
-        entries.append(.item(MenuItem(title: "가리기", action: { pids.forEach(AppActions.hide) })))
-        entries.append(.item(MenuItem(
-            title: "종료", action: { quit(pids, force: false) },
+            title: "종료", leadingSymbol: "xmark", action: { quit(pids, force: false) },
             optionAlternate: .init(title: "강제 종료") { quit(pids, force: true) })))
         return entries
     }
@@ -79,19 +86,6 @@ enum ContextMenuEntries {
 
     private static func quit(_ pids: [Int32], force: Bool) {
         for pid in pids { AppActions.quit(pid: pid, force: force) }
-    }
-
-    /// 옵션 아래에는 Finder에서 보기와 고정·고정 해제가 놓입니다. 번들 ID가 없는 앱은 고정할 수 없습니다.
-    private static func optionsSubmenu(_ item: TaskbarItem, store: TaskbarStore) -> [MenuEntry] {
-        var entries: [MenuEntry] = []
-        if let url = store.appURL(for: item.id) {
-            entries.append(.item(MenuItem(title: "Finder에서 보기", action: { AppActions.reveal(url) })))
-        }
-        if TaskbarItem.isPinnable(id: item.id) {
-            entries.append(.item(item.isPinned ? unpinItem(item, store: store) : MenuItem(
-                title: "작업표시줄에 고정", leadingSymbol: "pin", action: { store.pins.pin(item.id) })))
-        }
-        return entries
     }
 
     private static func unpinItem(_ item: TaskbarItem, store: TaskbarStore) -> MenuItem {

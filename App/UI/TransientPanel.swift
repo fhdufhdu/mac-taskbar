@@ -21,6 +21,13 @@ final class TransientPanel: NSPanel {
         self.contentView = contentView
     }
 
+    /// 자식 창(플라이아웃 그림자)과 함께 투명도를 바꿉니다. `animated`면 애니메이션 묶음 안에서 함께 애니메이션됩니다.
+    func setAlpha(_ value: CGFloat, animated: Bool) {
+        for window in [self] + (childWindows ?? []) {
+            if animated { window.animator().alphaValue = value } else { window.alphaValue = value }
+        }
+    }
+
     override var canBecomeKey: Bool { becomesKey }
     override var canBecomeMain: Bool { false }
 

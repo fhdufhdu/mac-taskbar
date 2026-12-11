@@ -9,7 +9,7 @@ import Testing
     }
 
     @Test func widthHasMinimum() {
-        #expect(MenuMetrics.bodyWidth(textWidth: 100) == 220)
+        #expect(MenuMetrics.bodyWidth(textWidth: 100) == 280)
     }
 
     @Test func widthGrowsWithText() {

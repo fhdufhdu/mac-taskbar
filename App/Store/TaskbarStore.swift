@@ -14,6 +14,8 @@ final class TaskbarStore {
     }
     /// 번들 ID별 배지 값입니다.
     var badges: [String: String] = [:]
+    /// 주의를 요청한(Dock에서 튀어 오른) 앱의 번들 ID입니다. 사용자가 그 앱으로 전환하거나 앱이 끝나면 빠집니다.
+    var attention: Set<String> = []
     /// 접근성 표시 설정이 바뀔 때마다 올라갑니다. 뷰가 읽어 두면 설정이 바뀔 때 다시 그려집니다.
     private(set) var accessibilityRevision = 0
     private var snapshots: [AppSnapshot] = []
@@ -51,18 +53,22 @@ final class TaskbarStore {
             MainActor.assumeIsolated { self?.accessibilityRevision += 1 }
         }
         trash.start()
-        badgeReader.start { [weak self] urlBadges in
+        badgeReader.start { [weak self] state in
+            guard let self else { return }
             var byBundleID: [String: String] = [:]
-            for (url, label) in urlBadges {
+            for (url, label) in state.badges {
                 if let id = Bundle(url: url)?.bundleIdentifier { byBundleID[id] = label }
             }
-            self?.badges = byBundleID
+            if byBundleID != badges { badges = byBundleID }
+            noteBouncing(state.bouncing)
         }
         windowsMonitor.onChange = { [weak self] in self?.rebuildSnapshots() }
         windowsMonitor.start(apps: { [weak self] in self?.runningApps ?? [] })
         appsMonitor.start { [weak self] apps in
             guard let self else { return }
             runningApps = apps
+            let stillWaiting = attention.filter { id in apps.contains { $0.bundleIdentifier == id && !$0.isActive } }
+            if stillWaiting != attention { attention = stillWaiting }
             QuittingApps.shared.prune(running: Set(apps.map(\.pid)))
             for app in apps where launchOrders[app.pid] == nil {
                 launchOrders[app.pid] = launchOrders.count
@@ -78,6 +84,7 @@ final class TaskbarStore {
             pins: pins,
             apps: snapshots,
             badges: badges,
+            attention: attention,
             screenFrame: screen.frame,
             ownScreenOnly: settings.settings.showOnlyOwnScreenWindows,
             pinnedNames: names(forPinsNotIn: snapshots))
@@ -126,7 +133,21 @@ final class TaskbarStore {
             id: item.id, name: item.name, label: item.label, isPinned: item.isPinned,
             isRunning: !pids.isEmpty,
             isFrontmost: pids.contains { NSRunningApplication(processIdentifier: $0)?.isActive == true },
-            windows: windows, badge: item.badge)
+            windows: windows, badge: item.badge, needsAttention: item.needsAttention)
+    }
+
+    /// 튀어 오르는 Dock 항목 가운데, 실행을 마쳤고 맨 앞이 아닌 앱을 주의 요청으로 기록합니다.
+    /// 실행 중에 튀는 항목과 이미 맨 앞인 앱(주의 요청이 효과 없음)은 뺍니다.
+    private func noteBouncing(_ urls: Set<URL>) {
+        var updated = attention
+        for url in urls {
+            guard let id = Bundle(url: url)?.bundleIdentifier,
+                  let app = NSRunningApplication.runningApplications(withBundleIdentifier: id).first,
+                  app.isFinishedLaunching, !app.isActive
+            else { continue }
+            updated.insert(id)
+        }
+        if updated != attention { attention = updated }
     }
 
     /// 실행 중인 모든 앱 버튼의 id입니다. 화면 설정과 상관없습니다.

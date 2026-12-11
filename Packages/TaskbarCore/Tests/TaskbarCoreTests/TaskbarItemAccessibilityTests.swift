@@ -3,9 +3,12 @@ import Testing
 
 @Suite struct TaskbarItemAccessibilityTests {
     private func item(
-        name: String = "메모", label: String = "메모", running: Bool = true, front: Bool = false, badge: String? = nil
+        name: String = "메모", label: String = "메모", running: Bool = true, front: Bool = false, badge: String? = nil,
+        attention: Bool = false
     ) -> TaskbarItem {
-        TaskbarItem(id: "x", name: name, label: label, isPinned: true, isRunning: running, isFrontmost: front, windows: [], badge: badge)
+        TaskbarItem(
+            id: "x", name: name, label: label, isPinned: true, isRunning: running, isFrontmost: front, windows: [],
+            badge: badge, needsAttention: attention)
     }
 
     @Test func labelCombinesState() {
@@ -15,5 +18,6 @@ import Testing
         #expect(item(badge: "150").accessibilityLabel == "메모, 알림 99개 이상")
         #expect(item(badge: "").accessibilityLabel == "메모, 알림 있음")
         #expect(item(running: false).accessibilityLabel == "메모, 실행 안 함")
+        #expect(item(badge: "2", attention: true).accessibilityLabel == "메모, 주의 필요, 알림 2개")
     }
 }

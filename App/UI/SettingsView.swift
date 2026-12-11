@@ -33,11 +33,18 @@ struct SettingsView: View {
                     Text("다크").tag(AppearanceMode.dark)
                 }
                 .pickerStyle(.segmented)
-                Picker("배경 재질", selection: $store.settings.backgroundMaterial) {
-                    Text("Acrylic").tag(BackgroundMaterial.acrylic)
-                    Text("Liquid Glass").tag(BackgroundMaterial.liquidGlass)
+                Picker("우클릭 메뉴 모양", selection: $store.settings.menuAppearance) {
+                    Text("작업표시줄과 같게").tag(FlyoutAppearance.taskbar)
+                    Text("라이트").tag(FlyoutAppearance.light)
+                    Text("다크").tag(FlyoutAppearance.dark)
                 }
-                .pickerStyle(.segmented)
+                Picker("미리보기 모양", selection: $store.settings.previewAppearance) {
+                    Text("작업표시줄과 같게").tag(FlyoutAppearance.taskbar)
+                    Text("라이트").tag(FlyoutAppearance.light)
+                    Text("다크").tag(FlyoutAppearance.dark)
+                }
+                TaskbarBackgroundFields(title: "라이트 모드", isDark: false, settings: $store.settings)
+                TaskbarBackgroundFields(title: "다크 모드", isDark: true, settings: $store.settings)
                 Picker("버튼 정렬", selection: $store.settings.alignment) {
                     Text("왼쪽").tag(Alignment.leading)
                     Text("가운데").tag(Alignment.center)
@@ -131,6 +138,52 @@ struct SettingsView: View {
 }
 
 /// 밀리초 정수 입력 칸입니다. 입력은 숫자만 받고, Return·포커스 이동·설정 창 닫힘 때 0~2000으로 맞춰 저장합니다.
+/// 한 모드(라이트·다크)의 작업표시줄 배경 색상 입력입니다.
+private struct TaskbarBackgroundFields: View {
+    let title: String
+    let isDark: Bool
+    @Binding var settings: TaskbarSettings
+
+    /// 창 제목 글자가 읽히도록 지킬 최소 대비율(WCAG 2.2 AA 일반 글자)입니다.
+    private static let minContrast = 4.5
+
+    private var hex: Binding<String?> {
+        isDark ? $settings.taskbarColorDark : $settings.taskbarColorLight
+    }
+
+    private func pick(_ color: ThemedColor) -> RGBA { isDark ? color.dark : color.light }
+
+    private var solid: RGBA { pick(settings.taskbarColor(DesignTokens.taskbarBgSolid)) }
+
+    private var color: Binding<Color> {
+        Binding(
+            get: { Color(nsColor: Theme.nsColor(solid)) },
+            set: { newValue in
+                guard let srgb = NSColor(newValue).usingColorSpace(.sRGB) else { return }
+                hex.wrappedValue = RGBA(
+                    r: srgb.redComponent, g: srgb.greenComponent, b: srgb.blueComponent, a: 1
+                ).hex
+            })
+    }
+
+    var body: some View {
+        LabeledContent("\(title) 색상") {
+            HStack {
+                ColorPicker("\(title) 색상", selection: color, supportsOpacity: false)
+                    .labelsHidden()
+                Button("기본값") { hex.wrappedValue = nil }
+                    .disabled(hex.wrappedValue == nil)
+                    .accessibilityLabel("\(title) 색상 기본값으로 되돌리기")
+            }
+        }
+        if RGBA.contrastRatio(solid, pick(DesignTokens.textPrimary)) < Self.minContrast {
+            Text("이 색에서는 작업표시줄의 창 제목 글자가 잘 보이지 않을 수 있습니다.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
 private struct DelayField: View {
     let title: String
     @Binding var value: Int

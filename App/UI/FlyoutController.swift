@@ -73,6 +73,7 @@ final class FlyoutController {
         let frame = chrome.panelFrame(forCardFrame: contentFrame)
 
         let panel = TransientPanel(contentView: chrome, canBecomeKey: keyable)
+        panel.appearance = Theme.appearance(for: kind)
         panel.onCancel = { [weak self] in self?.close() }
         chrome.onHover = { [weak self, weak panel] inside in
             guard let self, let panel, presented?.panel === panel else { return }
@@ -85,12 +86,12 @@ final class FlyoutController {
 
         let rise = Theme.reduceMotion || !rises ? 0 : DesignTokens.space8
         panel.setFrame(frame.offsetBy(dx: 0, dy: -rise), display: false)
-        panel.alphaValue = 0
+        panel.setAlpha(0, animated: false)
         if keyable { panel.makeKeyAndOrderFront(nil) } else { panel.orderFrontRegardless() }
         NSAnimationContext.runAnimationGroup { context in
             context.duration = Theme.reduceMotion ? DesignTokens.Motion.fast : DesignTokens.Motion.normal
             context.timingFunction = CAMediaTimingFunction(controlPoints: 0, 0, 0, 1)
-            panel.animator().alphaValue = 1
+            panel.setAlpha(1, animated: true)
             panel.animator().setFrame(frame, display: true)
         }
     }
@@ -137,7 +138,7 @@ final class FlyoutController {
         NSAnimationContext.runAnimationGroup { context in
             context.duration = DesignTokens.Motion.fast
             context.timingFunction = CAMediaTimingFunction(name: .easeIn)
-            panel.animator().alphaValue = 0
+            panel.setAlpha(0, animated: true)
         } completionHandler: {
             MainActor.assumeIsolated { panel.orderOut(nil) }
         }
@@ -160,6 +161,7 @@ final class FlyoutController {
             barTop: parent.barTop, screenFrame: parent.screen.frame)
         let frame = chrome.panelFrame(forCardFrame: cardFrame)
         let panel = TransientPanel(contentView: chrome, canBecomeKey: true)
+        panel.appearance = Theme.appearance(for: .menu)
         panel.onCancel = { [weak self] in self?.closeSubmenu() }
         child = Presented(
             panel: panel, chrome: chrome, content: content, owner: owner, kind: .menu,
@@ -167,11 +169,11 @@ final class FlyoutController {
             onClosed: onClosed)
 
         panel.setFrame(frame, display: false)
-        panel.alphaValue = 0
+        panel.setAlpha(0, animated: false)
         if takesKey { panel.makeKeyAndOrderFront(nil) } else { panel.orderFrontRegardless() }
         NSAnimationContext.runAnimationGroup { context in
             context.duration = DesignTokens.Motion.fast
-            panel.animator().alphaValue = 1
+            panel.setAlpha(1, animated: true)
         }
     }
 
@@ -379,6 +381,8 @@ private final class FlyoutChrome: NSView {
 
     private let shadowSpec: TaskbarMetrics.Shadow
     private let card: CardView
+    private let shadowWindow: ShadowWindow
+    private var windowObservers: [NSObjectProtocol] = []
     private let content: NSView
     private(set) var cardSize: CGSize
 
@@ -393,7 +397,8 @@ private final class FlyoutChrome: NSView {
         let radius = isTooltip ? DesignTokens.radiusSm : DesignTokens.radiusMd
         let size = content.fittingSize
         cardSize = size
-        card = CardView(radius: radius, shadow: shadow)
+        card = CardView(radius: radius)
+        shadowWindow = ShadowWindow(radius: radius, shadow: shadow)
         super.init(frame: CGRect(
             x: 0, y: 0, width: size.width + 2 * shadow.blur, height: size.height + shadow.blur + DesignTokens.space8))
 
@@ -407,9 +412,10 @@ private final class FlyoutChrome: NSView {
         clip.layer?.masksToBounds = true
         card.addSubview(clip)
 
-        let background: NSView = Theme.reduceTransparency
-            ? FillView(color: DesignTokens.flyoutBgSolid)
-            : Surface.make(Theme.backgroundMaterial, tint: DesignTokens.flyoutBg, cornerRadius: radius)
+        let settings = Theme.surfaceSettings
+        let background: NSView = Theme.prefersSolidSurfaces
+            ? FillView(color: settings.taskbarColor(DesignTokens.flyoutBgSolid))
+            : AcrylicView(tint: settings.taskbarColor(DesignTokens.flyoutBg), recipe: .standard)
         background.frame = clip.bounds
         background.autoresizingMask = [.width, .height]
         clip.addSubview(background)
@@ -432,6 +438,28 @@ private final class FlyoutChrome: NSView {
         cardSize = size
         setFrameSize(CGSize(width: size.width + 2 * shadowSpec.blur, height: size.height + shadowSpec.blur + DesignTokens.space8))
         card.frame = CGRect(x: sideInset, y: bottomInset, width: size.width, height: size.height)
+        placeShadow()
+    }
+
+    /// 그림자 창을 패널의 자식 창으로 붙입니다. 자식 창은 패널과 함께 움직이고, 나타나고, 사라집니다.
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        windowObservers.forEach(NotificationCenter.default.removeObserver)
+        windowObservers = []
+        guard let window else { return }
+        window.addChildWindow(shadowWindow, ordered: .below)
+        windowObservers = [NSWindow.didResizeNotification, NSWindow.didMoveNotification].map { name in
+            NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.placeShadow() }
+            }
+        }
+        placeShadow()
+    }
+
+    private func placeShadow() {
+        guard let window else { return }
+        shadowWindow.appearance = window.appearance
+        shadowWindow.place(around: window.convertToScreen(card.convert(card.bounds, to: nil)))
     }
 
     /// 카드가 `cardFrame`에 놓이도록 하는 패널 프레임입니다.
@@ -445,14 +473,87 @@ private final class FlyoutChrome: NSView {
     override func mouseExited(with event: NSEvent) { onHover?(false) }
 }
 
-/// 테두리 1pt, 모서리, 그림자를 그리는 뷰입니다. 외형이 바뀌면 `updateLayer`가 색을 다시 정합니다.
-private final class CardView: NSView {
-    private let radius: CGFloat
-    private let shadowSpec: TaskbarMetrics.Shadow
+/// 플라이아웃 카드의 그림자만 그리는 창입니다. 클릭과 포인터는 그대로 아래 창으로 통과합니다.
+/// 그림자가 작업표시줄 위까지 퍼져도 작업표시줄 버튼을 가리지 않도록 플라이아웃 패널과 따로 둡니다.
+/// 그림자는 카드 바깥에만 그립니다. 카드 안쪽에 깔리면 Acrylic 흐림이 그림자까지 흐려 표면이 어두워집니다.
+private final class ShadowWindow: NSPanel {
+    private let shadowView: ShadowView
+    private let margin: CGFloat
 
     init(radius: CGFloat, shadow: TaskbarMetrics.Shadow) {
+        margin = shadow.blur * 2 + shadow.offsetY
+        shadowView = ShadowView(radius: radius, shadow: shadow, margin: margin)
+        super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
+        isReleasedWhenClosed = false
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = false
+        ignoresMouseEvents = true
+        collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
+        contentView = shadowView
+    }
+
+    /// 화면 좌표의 카드 사각형 둘레에 그림자가 들어갈 만큼 창을 놓습니다.
+    func place(around card: CGRect) {
+        setFrame(card.insetBy(dx: -margin, dy: -margin), display: true)
+        shadowView.needsDisplay = true
+    }
+
+}
+
+/// `ShadowWindow`의 내용입니다. 가운데 카드 자리를 비우고 둘레에 그림자를 그립니다.
+private final class ShadowView: NSView {
+    private let radius: CGFloat
+    private let shadowSpec: TaskbarMetrics.Shadow
+    private let margin: CGFloat
+    private let shadowLayer = CALayer()
+    private let shadowMask = CAShapeLayer()
+
+    init(radius: CGFloat, shadow: TaskbarMetrics.Shadow, margin: CGFloat) {
         self.radius = radius
         self.shadowSpec = shadow
+        self.margin = margin
+        super.init(frame: .zero)
+        wantsLayer = true
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    override var wantsUpdateLayer: Bool { true }
+
+    override func updateLayer() {
+        guard let layer else { return }
+        let isDark = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        let cardRect = bounds.insetBy(dx: margin, dy: margin)
+        let cardPath = CGPath(roundedRect: cardRect, cornerWidth: radius, cornerHeight: radius, transform: nil)
+        shadowLayer.frame = bounds
+        shadowLayer.shadowColor = NSColor.black.cgColor
+        shadowLayer.shadowOpacity = Float(isDark ? shadowSpec.darkAlpha : shadowSpec.lightAlpha)
+        shadowLayer.shadowOffset = CGSize(width: 0, height: -shadowSpec.offsetY)
+        shadowLayer.shadowRadius = shadowSpec.blur / 2
+        shadowLayer.shadowPath = cardPath
+        let outside = CGMutablePath()
+        outside.addRect(bounds)
+        outside.addPath(cardPath)
+        shadowMask.frame = bounds
+        shadowMask.fillRule = .evenOdd
+        shadowMask.path = outside
+        shadowLayer.mask = shadowMask
+        if shadowLayer.superlayer !== layer { layer.addSublayer(shadowLayer) }
+        CATransaction.commit()
+    }
+}
+
+/// 테두리와 모서리를 그리는 뷰입니다. 테두리는 화면 픽셀 1개 두께이고, 대비 증가가 켜지면 1pt입니다.
+/// 외형이 바뀌면 `updateLayer`가 색을 다시 정합니다.
+private final class CardView: NSView {
+    private let radius: CGFloat
+
+    init(radius: CGFloat) {
+        self.radius = radius
         super.init(frame: .zero)
         wantsLayer = true
     }
@@ -465,21 +566,19 @@ private final class CardView: NSView {
     override func updateLayer() {
         guard let layer else { return }
         effectiveAppearance.performAsCurrentDrawingAppearance {
-            let isDark = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
             layer.cornerRadius = radius
-            layer.borderWidth = 1
+            layer.borderWidth = Theme.increaseContrast ? 1 : 1 / (window?.backingScaleFactor ?? 2)
             layer.borderColor = Theme.stroke(DesignTokens.flyoutStroke).cgColor
-            layer.shadowColor = NSColor.black.cgColor
-            layer.shadowOpacity = Float(isDark ? shadowSpec.darkAlpha : shadowSpec.lightAlpha)
-            layer.shadowOffset = CGSize(width: 0, height: -shadowSpec.offsetY)
-            layer.shadowRadius = shadowSpec.blur / 2
-            layer.shadowPath = CGPath(
-                roundedRect: bounds, cornerWidth: radius, cornerHeight: radius, transform: nil)
         }
     }
 
     override func layout() {
         super.layout()
+        needsDisplay = true
+    }
+
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
         needsDisplay = true
     }
 }

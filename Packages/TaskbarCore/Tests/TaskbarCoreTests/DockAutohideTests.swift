@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import TaskbarCore
 
@@ -6,6 +7,13 @@ import Testing
         let hidden = DockAutohide.hiddenValues()
         #expect(hidden.autohide == true)
         #expect(hidden.autohideDelay == 1000)
+        #expect(hidden.tileSize == 16)
+    }
+
+    @Test func decodesSnapshotWithoutTileSize() throws {
+        let data = Data(#"{"autohide":false,"autohideDelay":0.5}"#.utf8)
+        let snapshot = try JSONDecoder().decode(DockPrefsSnapshot.self, from: data)
+        #expect(snapshot == DockPrefsSnapshot(autohide: false, autohideDelay: 0.5, tileSize: nil))
     }
 
     @Test func restoreMissingKeys() {
@@ -19,7 +27,8 @@ import Testing
     }
 
     @Test func isAppliedDetects() {
-        #expect(DockAutohide.isApplied(DockPrefsSnapshot(autohide: true, autohideDelay: 1000)))
+        #expect(DockAutohide.isApplied(DockPrefsSnapshot(autohide: true, autohideDelay: 1000, tileSize: 16)))
+        #expect(!DockAutohide.isApplied(DockPrefsSnapshot(autohide: true, autohideDelay: 1000, tileSize: 48)))
         #expect(!DockAutohide.isApplied(DockPrefsSnapshot(autohide: true, autohideDelay: 0.2)))
     }
 

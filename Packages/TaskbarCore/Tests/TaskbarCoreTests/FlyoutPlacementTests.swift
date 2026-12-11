@@ -9,7 +9,7 @@ import Testing
     @Test func centeredAboveAnchor() {
         let anchor = CGRect(x: 100, y: 4, width: 44, height: 40)
         let frame = FlyoutPlacement.frame(size: size, anchor: anchor, barTop: 48, screenFrame: screen)
-        #expect(frame == CGRect(x: 22, y: 56, width: 200, height: 100))
+        #expect(frame == CGRect(x: 22, y: 60, width: 200, height: 100))
     }
 
     @Test func clampsLeft() {
@@ -28,7 +28,7 @@ import Testing
         let second = CGRect(x: 1440, y: 0, width: 1440, height: 900)
         let centered = FlyoutPlacement.frame(
             size: size, anchor: CGRect(x: 1540, y: 4, width: 44, height: 40), barTop: 48, screenFrame: second)
-        #expect(centered == CGRect(x: 1462, y: 56, width: 200, height: 100))
+        #expect(centered == CGRect(x: 1462, y: 60, width: 200, height: 100))
         let left = FlyoutPlacement.frame(
             size: size, anchor: CGRect(x: 1440, y: 4, width: 44, height: 40), barTop: 48, screenFrame: second)
         #expect(left.minX == 1448)

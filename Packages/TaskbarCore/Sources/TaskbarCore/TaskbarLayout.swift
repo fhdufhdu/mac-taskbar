@@ -79,7 +79,7 @@ public enum TaskbarLayout {
     public static let dividerWidth: CGFloat = 1
 
     /// 버튼 사이 간격입니다.
-    public static let buttonGap = DesignTokens.space2
+    public static let buttonGap = DesignTokens.space4
 
     /// 구분선 한 개가 차지하는 폭이다(양옆 `space4` 포함).
     public static let dividerSpan = DesignTokens.space4 + dividerWidth + DesignTokens.space4

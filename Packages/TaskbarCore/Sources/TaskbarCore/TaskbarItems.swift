@@ -49,8 +49,13 @@ public struct TaskbarItem: Sendable, Equatable, Identifiable {
     public let isFrontmost: Bool
     public let windows: [WindowSummary]
     public let badge: String?
+    /// 앱이 주의를 요청했고 아직 사용자가 그 앱으로 전환하지 않았으면 true입니다.
+    public let needsAttention: Bool
 
-    public init(id: String, name: String, label: String, isPinned: Bool, isRunning: Bool, isFrontmost: Bool, windows: [WindowSummary], badge: String?) {
+    public init(
+        id: String, name: String, label: String, isPinned: Bool, isRunning: Bool, isFrontmost: Bool,
+        windows: [WindowSummary], badge: String?, needsAttention: Bool = false
+    ) {
         self.id = id
         self.name = name
         self.label = label
@@ -59,6 +64,7 @@ public struct TaskbarItem: Sendable, Equatable, Identifiable {
         self.isFrontmost = isFrontmost
         self.windows = windows
         self.badge = badge
+        self.needsAttention = needsAttention
     }
 
     /// 번들 ID가 있는 버튼만 고정할 수 있습니다. 번들 ID가 없는 앱의 버튼 ID는 `pid:`로 시작합니다.
@@ -74,6 +80,7 @@ public enum TaskbarItems {
         pins: PinList,
         apps: [AppSnapshot],
         badges: [String: String],
+        attention: Set<String> = [],
         screenFrame: CGRect?,
         ownScreenOnly: Bool,
         pinnedNames: [String: String] = [:]
@@ -113,7 +120,8 @@ public enum TaskbarItems {
                 isRunning: snapshot != nil,
                 isFrontmost: snapshot?.isActive ?? false,
                 windows: windows,
-                badge: badges[id]
+                badge: badges[id],
+                needsAttention: attention.contains(id)
             )
         }
 
