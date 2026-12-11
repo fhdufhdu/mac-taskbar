@@ -1,29 +1,34 @@
 import AppKit
 import TaskbarCore
 
-/// 털 색별로 칠한 16×16 프레임 이미지입니다. 시트는 3열 3행이고 그림은 왼쪽을 봅니다.
+/// 털 색별로 칠한 시트 이미지입니다. 시트는 16×16 프레임 3열 3행이고 그림은 왼쪽을 봅니다.
+/// 레이어는 털 색 시트 하나를 내용으로 두고 `contentsRect`로 프레임을 고릅니다.
 @MainActor
 enum CatSprites {
     nonisolated static let size = 16
+    nonisolated static let columns = 3
+    nonisolated static let rows = 3
 
-    /// `frames[coat][row][column]`입니다. 시트를 읽지 못하면 비어 있습니다.
-    static let frames: [CatCoat: [[CGImage]]] = load()
+    /// 털 색별 시트입니다. 시트를 읽지 못하면 비어 있습니다.
+    static let sheets: [CatCoat: CGImage] = load()
 
-    private static func load() -> [CatCoat: [[CGImage]]] {
+    /// (열, 행) 프레임의 `contentsRect`입니다. 행 0이 시트 맨 위이고, 단위 좌표는 아래가 y=0입니다.
+    nonisolated static func contentsRect(column: Int, row: Int) -> CGRect {
+        let width = 1 / CGFloat(columns), height = 1 / CGFloat(rows)
+        return CGRect(x: CGFloat(column) * width, y: CGFloat(rows - 1 - row) * height, width: width, height: height)
+    }
+
+    private static func load() -> [CatCoat: CGImage] {
         guard let url = Bundle.main.url(forResource: "kitty-brown-sheet", withExtension: "png"),
               let source = CGImageSourceCreateWithURL(url as CFURL, nil),
               let sheet = CGImageSourceCreateImageAtIndex(source, 0, nil),
               let rgba = pixels(of: sheet)
         else { return [:] }
         let (width, height) = (sheet.width, sheet.height)
-        var result: [CatCoat: [[CGImage]]] = [:]
+        var result: [CatCoat: CGImage] = [:]
         for coat in CatCoat.allCases {
-            guard let image = image(from: CatPalette.recolor(rgba, to: coat), width: width, height: height) else { continue }
-            result[coat] = (0..<height / size).map { row in
-                (0..<width / size).compactMap { column in
-                    image.cropping(to: CGRect(x: column * size, y: row * size, width: size, height: size))
-                }
-            }
+            result[coat] = image(from: CatPalette.recolor(rgba, to: coat), width: width, height: height)
+                .flatMap(nativeCopy(of:))
         }
         return result
     }
@@ -41,6 +46,18 @@ enum CatSprites {
             return true
         }
         return drawn ? data : nil
+    }
+
+    /// 이미지를 자기 픽셀 버퍼를 가진 BGRA(premultiplied first, little-endian) 이미지로 다시 그립니다.
+    private static func nativeCopy(of image: CGImage) -> CGImage? {
+        guard let context = CGContext(
+            data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpace(name: CGColorSpace.sRGB)!,
+            bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
+        else { return nil }
+        context.interpolationQuality = .none
+        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        return context.makeImage()
     }
 
     private static func image(from rgba: [UInt8], width: Int, height: Int) -> CGImage? {
@@ -75,19 +92,22 @@ final class CatSimBox {
 
 /// 한 마리의 모습입니다. 좌표는 패널 좌표(아래가 y=0)이고 점 단위로 맞춥니다.
 struct CatLook: Equatable {
-    let image: CGImage
+    let sheet: CGImage
+    let column: Int
+    let row: Int
     let origin: CGPoint
     let mirrored: Bool
     /// 스프라이트 사각형 중 보이는 부분입니다. 스프라이트 좌표(왼쪽 아래가 0,0)입니다.
     let visible: CGRect
 
     static func == (lhs: CatLook, rhs: CatLook) -> Bool {
-        lhs.image === rhs.image && lhs.origin == rhs.origin && lhs.mirrored == rhs.mirrored
+        lhs.sheet === rhs.sheet && lhs.column == rhs.column && lhs.row == rhs.row && lhs.origin == rhs.origin && lhs.mirrored == rhs.mirrored
             && lhs.visible == rhs.visible
     }
 }
 
 /// 고양이 패널의 내용입니다. 고양이마다 레이어 하나를 두고, 모습이 바뀐 고양이만 고칩니다.
+/// 시트 이미지는 털 색이 바뀔 때만 넣고, 프레임은 `contentsRect`만 바꿔 Core Animation이 이미지를 다시 준비하지 않게 합니다.
 /// 손쉬운 사용 트리에는 나타나지 않습니다.
 final class CatLayerView: NSView {
     /// 고양이마다 보이는 부분만큼 잘라 내는 바깥 레이어와 프레임 이미지를 담은 안쪽 레이어입니다.
@@ -143,7 +163,10 @@ final class CatLayerView: NSView {
         let side = CGFloat(CatSprites.size)
         pair.clip.frame = look.visible.offsetBy(dx: look.origin.x, dy: look.origin.y)
         pair.sprite.position = CGPoint(x: side / 2 - look.visible.minX, y: side / 2 - look.visible.minY)
-        pair.sprite.contents = look.image
+        if pair.sprite.contents.map({ $0 as AnyObject }) !== look.sheet {
+            pair.sprite.contents = look.sheet
+        }
+        pair.sprite.contentsRect = CatSprites.contentsRect(column: look.column, row: look.row)
         pair.sprite.transform = look.mirrored ? CATransform3DMakeScale(-1, 1, 1) : CATransform3DIdentity
     }
 }

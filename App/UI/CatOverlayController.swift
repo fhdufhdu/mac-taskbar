@@ -204,8 +204,8 @@ final class CatOverlayController {
         var result: [Int: CatLook] = [:]
         for cat in sim.cats {
             let frame = sim.frame(for: cat)
-            guard let rows = CatSprites.frames[cat.coat], rows.indices.contains(frame.row),
-                  rows[frame.row].indices.contains(frame.column) else { continue }
+            guard let sheet = CatSprites.sheets[cat.coat], (0..<CatSprites.rows).contains(frame.row),
+                  (0..<CatSprites.columns).contains(frame.column) else { continue }
             var origin = CGPoint(x: cat.position.x.rounded(), y: cat.position.y.rounded())
             var visible = CGRect(x: 0, y: 0, width: side, height: side)
             if cat.inTrash, let trash = world.trash {
@@ -213,7 +213,7 @@ final class CatOverlayController {
                 origin = CGPoint(x: (trash.midX - side / 2).rounded(), y: (rimY + Self.trashPeek - side).rounded())
                 visible = CGRect(x: 0, y: side - Self.trashPeek, width: side, height: Self.trashPeek)
             }
-            result[cat.id] = CatLook(image: rows[frame.row][frame.column], origin: origin,
+            result[cat.id] = CatLook(sheet: sheet, column: frame.column, row: frame.row, origin: origin,
                                      mirrored: cat.facingRight, visible: visible)
         }
         return result
