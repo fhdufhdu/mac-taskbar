@@ -175,6 +175,18 @@
 - [ ] **Step 2: 실패 확인 → 구현 → 통과 확인** — 전체 테스트도 실행합니다.
 - [ ] **Step 3: 커밋**
 
+### Task 7: 휴지통에서 스스로 나오기
+
+**Files:**
+- Modify: `Packages/TaskbarCore/Sources/TaskbarCore/CatSim.swift`
+- Modify: `Packages/TaskbarCore/Tests/TaskbarCoreTests/CatSimTests.swift`
+
+**동작 값:** 휴지통 머무르기 20~60초(`trashStayTime`). 시간이 다 되면 휴지통 입구에서 바닥으로 점프해 나와 평소처럼 다음 행동을 고릅니다. 휴지통이 차면 지금처럼 바로 나옵니다. 고양이가 휴지통에서 나오면(스스로든 휴지통이 차서든, 또는 휴지통 고양이가 `setCount`로 지워져도) 60~180초(`trashCooldown`) 동안 모든 고양이가 휴지통을 고르지 않습니다. 동작 줄이기가 켜져 있으면 점프 대신 휴지통 옆 바닥으로 바로 옮깁니다.
+
+- [ ] **Step 1: 테스트** — `trashCatLeavesAfterStay`(휴지통이 계속 비어 있어도 들어간 고양이는 60초+점프 시간 안에 `inTrash`가 아님), `trashCooldownBlocksReentry`(나온 뒤 60초 동안은 아무도 `inTrash`가 아님). 기존 `trashOnlyWhenEmpty`, `atMostOneCatInTrash`는 새 동작에 맞게 진행 시간만 조정합니다.
+- [ ] **Step 2: 실패 확인 → 구현 → 통과 확인** — 전체 테스트도 실행합니다.
+- [ ] **Step 3: 커밋**
+
 ## 완료 기준
 
 - `swift test --package-path Packages/TaskbarCore` 전체 통과
