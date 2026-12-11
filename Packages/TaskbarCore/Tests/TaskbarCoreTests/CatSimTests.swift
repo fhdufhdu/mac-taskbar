@@ -190,12 +190,16 @@ struct CatSimTests {
     @Test func frameMapping() {
         let sim = makeSim(world: world())
         func frame(
-            _ pose: CatPose, _ t: TimeInterval, rising: Bool = false, remaining: TimeInterval? = nil
+            _ pose: CatPose, _ t: TimeInterval, rising: Bool = false, remaining: TimeInterval? = nil, onIcon: Bool = false
         ) -> (column: Int, row: Int) {
             var cat = Cat(id: 0, coat: .brown, position: .zero)
             cat.pose = pose
             if let remaining {
-                cat.activity = pose == .sit ? .sit(remaining) : .sleep(remaining)
+                if onIcon {
+                    cat.activity = .onIcon("a", remaining)
+                } else {
+                    cat.activity = pose == .sit ? .sit(remaining) : .sleep(remaining)
+                }
             } else {
                 cat.activity = .inTrash
             }
@@ -219,6 +223,10 @@ struct CatSimTests {
         #expect(frame(.sit, 5, remaining: 0.3) == (1, 1))
         #expect(frame(.sit, 5, remaining: 0.1) == (0, 1))
         #expect(frame(.sit, 0.1, remaining: 0.4) == (2, 1))
+        #expect(frame(.sit, 0, remaining: 5, onIcon: true) == (0, 1))
+        #expect(frame(.sit, 10, remaining: 5, onIcon: true) == (2, 1))
+        #expect(frame(.sit, 10, remaining: 0.3, onIcon: true) == (1, 1))
+        #expect(frame(.sit, 10, remaining: 0.1, onIcon: true) == (0, 1))
         #expect(frame(.sleep, 0, remaining: 20) == (0, 2))
         #expect(frame(.sleep, 0.4, remaining: 20) == (0, 2))
         #expect(frame(.sleep, 0.5, remaining: 20) == (1, 2))

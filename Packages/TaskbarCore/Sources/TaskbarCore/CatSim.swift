@@ -195,7 +195,11 @@ public struct CatSim: Sendable {
 
     /// 앉기는 열 0→1→2로 내려가 유지하다가, 남은 시간이 `sitRiseTime` 이하가 되면 2→1→0으로 일어납니다.
     private func sitColumn(for cat: Cat) -> Int {
-        if case .sit(let remaining) = cat.activity, remaining <= Self.sitRiseTime {
+        let remaining: TimeInterval? = switch cat.activity {
+        case .sit(let t), .onIcon(_, let t): t
+        default: nil
+        }
+        if let remaining, remaining <= Self.sitRiseTime {
             return max(2 - Int((Self.sitRiseTime - remaining) * Self.sitFPS), 0)
         }
         return min(Int(cat.poseTime * Self.sitFPS), 2)
