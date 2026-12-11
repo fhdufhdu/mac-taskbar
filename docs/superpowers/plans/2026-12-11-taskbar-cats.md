@@ -159,6 +159,22 @@
 - [ ] **Step 6: CPU 줄이기** — 고양이 켠 상태 평균 CPU가 화면 하나당 3% 미만이 되게 합니다. `TimelineView`+`Canvas` 대신 30Hz 타이머(또는 `CADisplayLink`)와 고양이마다 `CALayer`(`contents`=프레임 `CGImage`, `magnificationFilter = .nearest`, 반전은 `transform`)로 그려도 됩니다. 모습이 바뀌지 않은 고양이 레이어는 건드리지 않고, `CATransaction.setDisableActions(true)`로 암시적 애니메이션을 끕니다. 동작 줄이기가 켜져 있으면 갱신을 초당 4번 이하로 줄입니다. 휴지통 안 고양이는 아이콘 세로 가운데보다 위쪽만 보이게 자릅니다.
 - [ ] **Step 7: 빌드·확인·커밋**
 
+### Task 6: 앉기·잠자기 프레임 다듬기
+
+**Files:**
+- Modify: `Packages/TaskbarCore/Sources/TaskbarCore/CatSim.swift`
+- Modify: `Packages/TaskbarCore/Tests/TaskbarCoreTests/CatSimTests.swift`
+
+**배경:** 시트 2행은 선 모습(열 0) → 몸을 낮추는 모습(열 1) → 앉은 모습(열 2)이고, 3행은 앉아서 조는 모습(열 0) → 엎드려 자는 두 장(열 1, 2)입니다. 앉기가 끝날 때 일어서는 동작이 없고, 잠자기가 열 0~2를 반복해 앉았다 엎드렸다를 되풀이해서 어색합니다.
+
+**프레임 매핑(바뀌는 부분):**
+- sit → 시작부터 행 1 열 0→1→2를 6fps로 한 번 재생한 뒤 열 2 유지. 앉기 남은 시간이 0.5초 이하가 되면 열 2→1→0으로 거꾸로 재생해 일어납니다. 앉기 전체 시간이 1초보다 짧아도 프레임이 튀지 않게 합니다(내려가기와 일어나기 중 남은 시간 기준을 우선).
+- sleep → 처음 0.5초는 행 2 열 0, 그다음은 열 1과 2를 2fps로 반복합니다. 잠에서 깰 때(남은 시간 0.5초 이하) 다시 열 0을 보여 줍니다. 휴지통 안 고양이처럼 끝없이 자는 경우에는 깨는 프레임이 없습니다.
+
+- [ ] **Step 1: 테스트 수정** — `frameMapping`을 위 표에 맞게 고칩니다. 앉기 시작·유지·일어나기, 잠자기 시작·반복·깨기의 프레임을 각각 확인합니다.
+- [ ] **Step 2: 실패 확인 → 구현 → 통과 확인** — 전체 테스트도 실행합니다.
+- [ ] **Step 3: 커밋**
+
 ## 완료 기준
 
 - `swift test --package-path Packages/TaskbarCore` 전체 통과
