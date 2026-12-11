@@ -139,11 +139,13 @@ struct SettingsView: View {
             VStack(alignment: .leading) {
                 ForEach(screens, id: \.uuid) { screen in
                     let isOn = targets.contains(screen.uuid)
+                    let isLast = isOn && targets.count == 1
                     Toggle(screen.name, isOn: Binding(
                         get: { isOn },
                         set: { setCatDisplay(screen.uuid, on: $0, targets: targets) }))
-                    .disabled(isOn && targets.count == 1)
-                    .accessibilityHint("이 화면의 작업표시줄에 고양이를 보입니다.")
+                    .disabled(isLast)
+                    .accessibilityHint(isLast ? "고양이가 나오는 화면이 하나뿐이라 끌 수 없습니다."
+                                              : "이 화면의 작업표시줄에 고양이를 보입니다.")
                 }
             }
         }

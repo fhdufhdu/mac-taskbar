@@ -35,6 +35,10 @@ private final class CatScreen {
     let box: CatSimBox
     let panel: NSPanel
     let view: CatLayerView
+    /// 레이아웃·설정·화면이 바뀔 때 만든 세계입니다. 레이아웃이 없으면 nil입니다.
+    var world: CatWorld?
+    /// 직전 틱의 고양이 위치입니다. 움직임 판단에 씁니다.
+    var lastPositions: [Int: CGPoint] = [:]
 
     init(model: ScreenModel, screen: NSScreen, box: CatSimBox, frame: NSRect) {
         self.model = model
@@ -74,7 +78,10 @@ final class CatOverlayController {
     private static let trashRimInset: CGFloat = 3
     /// 휴지통 안 고양이가 입구선 위로 내보이는 스프라이트 윗부분 높이(귀·이마·눈)입니다.
     private static let trashPeek: CGFloat = 10
-    private static let interval: TimeInterval = 1.0 / 30
+    /// 움직이는 고양이가 있을 때의 갱신 간격입니다.
+    private static let movingInterval: TimeInterval = 1.0 / 30
+    /// 모든 고양이가 제자리(서기·앉기·자기·휴지통)일 때의 갱신 간격입니다.
+    private static let restingInterval: TimeInterval = 1.0 / 8
     /// 동작 줄이기가 켜져 있을 때의 갱신 간격입니다.
     private static let reducedInterval: TimeInterval = 0.25
 
@@ -83,6 +90,8 @@ final class CatOverlayController {
     private var cats: [CGDirectDisplayID: CatScreen] = [:]
     private var timer: Timer?
     private var timerInterval: TimeInterval = 0
+    /// 직전 틱에 움직인 고양이가 있었는지 나타냅니다.
+    private var anyMoving = true
     /// 마지막으로 건 관찰의 번호입니다. 이전 관찰이 알려 온 변경은 무시합니다.
     private var trackingGeneration = 0
 
@@ -124,7 +133,11 @@ final class CatOverlayController {
             cats[id] = nil
         }
         for (model, screen) in screens {
-            guard let id = screen.displayID, targetIDs.contains(id), let layout = model.layout else { continue }
+            guard let id = screen.displayID, targetIDs.contains(id) else { continue }
+            guard let layout = model.layout, let world = makeWorld(model: model, screen: screen) else {
+                cats[id]?.world = nil
+                continue
+            }
             let frame = NSRect(x: screen.frame.minX, y: screen.frame.minY, width: screen.frame.width,
                                height: layout.barHeight + Self.headroom)
             if let entry = cats[id] {
@@ -132,17 +145,22 @@ final class CatOverlayController {
                 entry.screen = screen
                 if entry.box.sim.cats.count != settings.catCount { entry.box.sim.setCount(settings.catCount) }
                 if entry.panel.frame != frame { entry.panel.setFrame(frame, display: false) }
-            } else if let world = makeWorld(model: model, screen: screen) {
+                entry.world = world
+            } else {
                 let sim = CatSim(count: settings.catCount, world: world, rng: SystemRandomNumberGenerator())
-                cats[id] = CatScreen(model: model, screen: screen, box: CatSimBox(sim: sim), frame: frame)
+                let entry = CatScreen(model: model, screen: screen, box: CatSimBox(sim: sim), frame: frame)
+                entry.world = world
+                cats[id] = entry
             }
         }
         scheduleTimer()
     }
 
-    /// 고양이가 있으면 동작 줄이기 여부에 맞는 간격으로 타이머를 돌리고, 없으면 멈춥니다.
-    private func scheduleTimer() {
-        let interval = cats.isEmpty ? 0 : (Theme.reduceMotion ? Self.reducedInterval : Self.interval)
+    /// 고양이가 있으면 동작 줄이기와 움직임 여부에 맞는 간격으로 타이머를 돌리고, 없으면 멈춥니다.
+    private func scheduleTimer(reduceMotion: Bool = Theme.reduceMotion) {
+        let interval = cats.isEmpty ? 0
+            : reduceMotion ? Self.reducedInterval
+            : anyMoving ? Self.movingInterval : Self.restingInterval
         guard interval != timerInterval else { return }
         timer?.invalidate()
         timer = nil
@@ -156,14 +174,30 @@ final class CatOverlayController {
         self.timer = timer
     }
 
+    /// 캐시한 세계에 휴지통 상태와 동작 줄이기만 새로 넣어 시뮬레이션을 진행합니다.
+    /// 걷기·달리기·점프 중이거나 위치가 바뀐 고양이가 있으면 움직이는 것으로 봅니다.
     private func tick() {
         let now = Date()
+        let reduceMotion = Theme.reduceMotion
+        let trashEmpty = store.trash.status == .empty
+        var moving = false
         for entry in cats.values {
-            guard let world = makeWorld(model: entry.model, screen: entry.screen) else { continue }
+            guard var world = entry.world else { continue }
+            world.trashEmpty = trashEmpty
+            world.reduceMotion = reduceMotion
             entry.box.advance(to: now, world: world)
+            var positions: [Int: CGPoint] = [:]
+            for cat in entry.box.sim.cats {
+                positions[cat.id] = cat.position
+                if [.walk, .run, .jump].contains(cat.pose) || entry.lastPositions[cat.id] != cat.position {
+                    moving = true
+                }
+            }
+            entry.lastPositions = positions
             entry.view.render(looks(of: entry.box.sim, world: world))
         }
-        scheduleTimer()
+        anyMoving = moving
+        scheduleTimer(reduceMotion: reduceMotion)
     }
 
     /// 고양이마다 그릴 모습입니다. 휴지통 안 고양이는 휴지통 가운데에서 스프라이트 윗부분 `trashPeek`만

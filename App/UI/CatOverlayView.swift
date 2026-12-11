@@ -56,8 +56,8 @@ enum CatSprites {
 /// 시뮬레이션과 직전 시각을 보관합니다. 뷰가 다시 만들어져도 고양이 상태가 이어집니다.
 @MainActor
 final class CatSimBox {
-    /// 한 번에 진행할 최대 시간입니다. 잠자기·멈춤 뒤에 고양이가 순간이동하지 않게 합니다.
-    private static let maxStep: TimeInterval = 0.1
+    /// 한 번에 진행할 최대 시간입니다. 가장 긴 갱신 간격보다 길고, 잠자기·멈춤 뒤에 고양이가 순간이동하지 않게 합니다.
+    private static let maxStep: TimeInterval = 0.3
 
     var sim: CatSim
     private var lastDate: Date?
@@ -107,9 +107,9 @@ final class CatLayerView: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
     override func accessibilityChildren() -> [Any]? { [] }
 
-    /// 고양이 ID별 모습으로 레이어를 맞춥니다. 없는 고양이의 레이어는 지웁니다.
+    /// 고양이 ID별 모습으로 레이어를 맞춥니다. 없는 고양이의 레이어는 지웁니다. 바뀐 것이 없으면 아무것도 하지 않습니다.
     func render(_ next: [Int: CatLook]) {
-        guard let root = layer else { return }
+        guard let root = layer, next != looks else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         for id in layers.keys where next[id] == nil {
