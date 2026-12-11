@@ -50,7 +50,16 @@ public struct TaskbarSettings: Codable, Equatable, Sendable {
     /// 다크 모드 작업표시줄 배경색(`#RRGGBB`)이다. nil이면 기본 색이다.
     public var taskbarColorDark: String?
 
+    /// 작업표시줄 고양이를 보여주는지 여부이다.
+    public var catsEnabled: Bool
+    /// 작업표시줄 고양이 수이다. `catCountRange` 안으로 맞춘다.
+    public var catCount: Int {
+        didSet { catCount = Self.clampedCatCount(catCount) }
+    }
+
     public static let previewDelayRange = 0...2000
+    public static let catCountRange = 1...5
+    public static let defaultCatCount = 2
     public static let defaultPreviewDelayMs = 500
     public static let defaultPreviewCloseDelayMs = 300
 
@@ -62,6 +71,10 @@ public struct TaskbarSettings: Codable, Equatable, Sendable {
 
     private static func clampedDelay(_ value: Int) -> Int {
         min(max(value, previewDelayRange.lowerBound), previewDelayRange.upperBound)
+    }
+
+    private static func clampedCatCount(_ value: Int) -> Int {
+        min(max(value, catCountRange.lowerBound), catCountRange.upperBound)
     }
 
     public init(
@@ -78,7 +91,9 @@ public struct TaskbarSettings: Codable, Equatable, Sendable {
         taskbarColorLight: String? = nil,
         taskbarColorDark: String? = nil,
         menuAppearance: FlyoutAppearance = .taskbar,
-        previewAppearance: FlyoutAppearance = .taskbar
+        previewAppearance: FlyoutAppearance = .taskbar,
+        catsEnabled: Bool = false,
+        catCount: Int = TaskbarSettings.defaultCatCount
     ) {
         self.hideDock = hideDock
         self.showOnlyOwnScreenWindows = showOnlyOwnScreenWindows
@@ -94,6 +109,8 @@ public struct TaskbarSettings: Codable, Equatable, Sendable {
         self.taskbarColorDark = Self.validColor(taskbarColorDark)
         self.menuAppearance = menuAppearance
         self.previewAppearance = previewAppearance
+        self.catsEnabled = catsEnabled
+        self.catCount = Self.clampedCatCount(catCount)
     }
 
     public init(from decoder: any Decoder) throws {
@@ -117,5 +134,8 @@ public struct TaskbarSettings: Codable, Equatable, Sendable {
         menuAppearance = (try? container.decodeIfPresent(FlyoutAppearance.self, forKey: .menuAppearance)) ?? defaults.menuAppearance
         previewAppearance = (try? container.decodeIfPresent(FlyoutAppearance.self, forKey: .previewAppearance))
             ?? defaults.previewAppearance
+        catsEnabled = try container.decodeIfPresent(Bool.self, forKey: .catsEnabled) ?? defaults.catsEnabled
+        catCount = Self.clampedCatCount(
+            try container.decodeIfPresent(Int.self, forKey: .catCount) ?? defaults.catCount)
     }
 }

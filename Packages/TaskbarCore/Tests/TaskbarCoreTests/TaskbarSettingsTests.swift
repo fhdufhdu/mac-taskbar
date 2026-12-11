@@ -134,3 +134,27 @@ import Testing
 }
 
 
+
+@Test func catDefaults() {
+    let settings = TaskbarSettings()
+    #expect(!settings.catsEnabled)
+    #expect(settings.catCount == 2)
+}
+
+@Test func catCountClamped() throws {
+    #expect(TaskbarSettings(catCount: 0).catCount == 1)
+    #expect(TaskbarSettings(catCount: 9).catCount == 5)
+    var settings = TaskbarSettings()
+    settings.catCount = 9
+    #expect(settings.catCount == 5)
+    let low = try JSONDecoder().decode(TaskbarSettings.self, from: Data(#"{"catCount":0}"#.utf8))
+    let high = try JSONDecoder().decode(TaskbarSettings.self, from: Data(#"{"catCount":9}"#.utf8))
+    #expect(low.catCount == 1)
+    #expect(high.catCount == 5)
+}
+
+@Test func oldSettingsDecodeCatDefaults() throws {
+    let decoded = try JSONDecoder().decode(TaskbarSettings.self, from: Data(#"{"showLabels":false}"#.utf8))
+    #expect(!decoded.catsEnabled)
+    #expect(decoded.catCount == 2)
+}

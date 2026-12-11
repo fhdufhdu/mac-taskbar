@@ -60,6 +60,15 @@ struct SettingsView: View {
                 Toggle("호버 단축키(Q·W) 사용", isOn: $store.settings.hoverKeysEnabled)
                 Toggle("자기 화면에 있는 창만 표시", isOn: $store.settings.showOnlyOwnScreenWindows)
             }
+            Section("고양이") {
+                Toggle("작업표시줄 고양이", isOn: $store.settings.catsEnabled)
+                Stepper(
+                    "고양이 \(store.settings.catCount)마리",
+                    value: $store.settings.catCount,
+                    in: TaskbarSettings.catCountRange
+                )
+                .disabled(!store.settings.catsEnabled)
+            }
             Section("다른 앱") {
                 Toggle(isOn: $store.settings.rectangleGap) {
                     Text("Rectangle과 겹치지 않게 하기")
