@@ -235,7 +235,14 @@ public struct CatSim: Sendable {
         case .sleep(let t): countDown(&cat, t, dt, index: index) { .sleep($0) }
         case .gathered(let t):
             let stillRunning = cats.indices.contains { $0 != index && cats[$0].zoomTarget != nil }
-            if !stillRunning { countDown(&cat, t, dt, index: index) { .gathered($0) } }
+            if !stillRunning {
+                if t - dt > 0 {
+                    cat.activity = .gathered(t - dt)
+                } else {
+                    cat.activity = .walk(to: CGFloat.random(in: 0...maxX, using: &rng))
+                    cat.pose = .walk
+                }
+            }
         case .walk(let x):
             cat.position.y = world.floorY
             if move(&cat, to: x, speed: Self.walkSpeed, dt: dt) { startIdle(&cat) }

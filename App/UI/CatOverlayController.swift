@@ -30,8 +30,6 @@ enum CatDisplays {
 /// 화면 하나의 고양이 패널과 시뮬레이션입니다.
 @MainActor
 private final class CatScreen {
-    var model: ScreenModel
-    var screen: NSScreen
     let box: CatSimBox
     let panel: NSPanel
     let view: CatLayerView
@@ -40,9 +38,7 @@ private final class CatScreen {
     /// 직전 틱의 고양이 위치입니다. 움직임 판단에 씁니다.
     var lastPositions: [Int: CGPoint] = [:]
 
-    init(model: ScreenModel, screen: NSScreen, box: CatSimBox, frame: NSRect) {
-        self.model = model
-        self.screen = screen
+    init(box: CatSimBox, frame: NSRect) {
         self.box = box
         view = CatLayerView(frame: NSRect(origin: .zero, size: frame.size))
         panel = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel],
@@ -99,7 +95,10 @@ final class CatOverlayController {
         self.store = store
         store.onItemClick = { [weak self] id in
             guard let self else { return }
-            for entry in cats.values { entry.box.sim.noteIconClick(id) }
+            // 클릭이 일어난 화면의 시뮬레이션에만 알립니다. 맞는 화면이 없으면 모든 화면에 알립니다.
+            let clicked = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) }?.displayID
+            let targets = clicked.flatMap { cats[$0] }.map { [$0] } ?? Array(cats.values)
+            for entry in targets { entry.box.sim.noteIconClick(id) }
         }
     }
 
@@ -141,14 +140,12 @@ final class CatOverlayController {
             let frame = NSRect(x: screen.frame.minX, y: screen.frame.minY, width: screen.frame.width,
                                height: layout.barHeight + Self.headroom)
             if let entry = cats[id] {
-                entry.model = model
-                entry.screen = screen
                 if entry.box.sim.cats.count != settings.catCount { entry.box.sim.setCount(settings.catCount) }
                 if entry.panel.frame != frame { entry.panel.setFrame(frame, display: false) }
                 entry.world = world
             } else {
                 let sim = CatSim(count: settings.catCount, world: world, rng: SystemRandomNumberGenerator())
-                let entry = CatScreen(model: model, screen: screen, box: CatSimBox(sim: sim), frame: frame)
+                let entry = CatScreen(box: CatSimBox(sim: sim), frame: frame)
                 entry.world = world
                 cats[id] = entry
             }

@@ -30,7 +30,8 @@ struct CatSimTests {
     /// 우다다가 일어날 때까지 같은 아이콘을 클릭합니다.
     private func triggerZoomies(_ sim: inout CatSim, on id: String) {
         let before = sim.zoomiesCount
-        while sim.zoomiesCount == before { sim.noteIconClick(id) }
+        for _ in 0..<1000 where sim.zoomiesCount == before { sim.noteIconClick(id) }
+        if sim.zoomiesCount == before { Issue.record("우다다가 일어나지 않았습니다") }
     }
 
     @Test func spawnsCountCatsWithDistinctCoats() {
@@ -85,7 +86,7 @@ struct CatSimTests {
         #expect(sim.cats[index].position.y == w.floorY)
     }
 
-    @Test func trashOnlyWhenEmpty() {
+    @Test func trashOnlyWhenEmpty() throws {
         var w = world(trashEmpty: false)
         var sim = makeSim(world: w)
         for _ in 0..<(60 * 30) {
@@ -99,7 +100,7 @@ struct CatSimTests {
             entered = sim.cats.contains(where: \.inTrash)
         }
         #expect(entered)
-        let trash = try! #require(w.trash)
+        let trash = try #require(w.trash)
         let sleeper = sim.cats.first(where: \.inTrash)
         #expect(sleeper?.pose == .sleep)
         #expect(sleeper?.position == CGPoint(x: trash.midX - 8, y: trash.minY + 4))
@@ -155,6 +156,7 @@ struct CatSimTests {
         let w = world(trashEmpty: true)
         var sim = makeSim(world: w)
         runUntilInTrash(&sim, world: w)
+        #expect(sim.cats.contains { $0.inTrash })
         while sim.cats.contains(where: \.inTrash) { sim.step(dt: Self.dt, world: w) }
         for _ in 0..<(60 * 30) {
             sim.step(dt: Self.dt, world: w)
@@ -166,6 +168,7 @@ struct CatSimTests {
         var w = world(trashEmpty: true)
         var sim = makeSim(world: w)
         runUntilInTrash(&sim, world: w)
+        #expect(sim.cats.contains { $0.inTrash })
         w.reduceMotion = true
         let trash = try #require(w.trash)
         for _ in 0..<(61 * 30) where sim.cats.contains(where: \.inTrash) {
@@ -197,6 +200,22 @@ struct CatSimTests {
         }
         #expect(gathered)
         #expect(ran == Set(sim.cats.map(\.id)))
+    }
+
+    @Test func zoomiesScatterAfterGathering() {
+        let w = world()
+        var sim = makeSim(count: 5, world: w)
+        for _ in 0..<(5 * 30) { sim.step(dt: Self.dt, world: w) }
+        triggerZoomies(&sim, on: "c")
+        let midX = Self.icons["c"]!.midX
+        var gathered = false
+        for _ in 0..<(20 * 30) where !gathered {
+            sim.step(dt: Self.dt, world: w)
+            gathered = sim.cats.allSatisfy { abs($0.position.x + 8 - midX) <= 24 }
+        }
+        #expect(gathered)
+        for _ in 0..<(15 * 30) { sim.step(dt: Self.dt, world: w) }
+        #expect(!sim.cats.allSatisfy { abs($0.position.x + 8 - midX) <= 24 })
     }
 
     @Test func zoomiesRetarget() {
