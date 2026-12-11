@@ -139,10 +139,31 @@
   - 휴지통이 비어 있으면 1분 안에 고양이 한 마리가 휴지통에 들어가는지 캡처로 봅니다.
 - [ ] **Step 8: 커밋**
 
+### Task 5: 고양이 화면 고르기와 CPU 줄이기
+
+**Files:**
+- Modify: `Packages/TaskbarCore/Sources/TaskbarCore/TaskbarSettings.swift`, `Packages/TaskbarCore/Tests/TaskbarCoreTests/TaskbarSettingsTests.swift`
+- Modify: `App/UI/SettingsView.swift`
+- Modify: `App/UI/CatOverlayController.swift`, `App/UI/CatOverlayView.swift`
+- Modify: `App/UI/TaskbarPanelController.swift`, `App/TaskbarApp.swift` (필요한 만큼)
+
+**Interfaces:**
+- Produces: `TaskbarSettings.catDisplays: [String]` (디스플레이 UUID 문자열, `CGDisplayCreateUUIDFromDisplayID`로 얻음). 기본값 `[]`. 비어 있으면 주 화면을 뜻합니다. `init`에 `catDisplays: [String] = []`가 추가됩니다. 중복은 제거합니다.
+- `TaskbarPanelController`는 주 화면 하나 대신 화면별 `(ScreenModel, NSScreen)` 목록을 고양이 컨트롤러에 넘깁니다.
+
+- [ ] **Step 1: 설정 테스트** — `catDisplaysDefaultEmpty`(기본 `[]`), `catDisplaysDedup`(중복 제거, 순서 유지), `oldSettingsDecodeCatDisplays`(키 없는 JSON은 `[]`).
+- [ ] **Step 2: 설정 구현** — 다른 설정과 같은 `decodeIfPresent ?? defaults` 방식입니다.
+- [ ] **Step 3: 대상 화면 고르기** — 연결된 화면 중 UUID가 `catDisplays`에 있는 화면을 고릅니다. 하나도 없으면 주 화면(`NSScreen.screens.first`)입니다.
+- [ ] **Step 4: 화면별 고양이** — 대상 화면마다 패널과 `CatSim`을 하나씩 둡니다. 화면이 빠지거나 선택에서 빠지면 그 화면의 패널과 시뮬레이션을 버립니다. 아이콘 클릭은 그 아이콘이 있는 화면의 시뮬레이션에 넘깁니다(아이콘 ID가 있는 시뮬레이션 모두에 넘겨도 됩니다).
+- [ ] **Step 5: 설정 화면** — "고양이" 영역에 "고양이가 나올 화면" 목록을 둡니다. 연결된 화면마다 `Toggle(screen.localizedName)`이고, 실제로 고양이가 나오는 화면이 켜진 상태로 보입니다. 켜진 화면이 하나뿐이면 그 토글은 비활성입니다. 고양이가 꺼져 있으면 목록 전체가 비활성입니다. 화면이 연결·해제되면 목록이 갱신됩니다.
+- [ ] **Step 6: CPU 줄이기** — 고양이 켠 상태 평균 CPU가 화면 하나당 3% 미만이 되게 합니다. `TimelineView`+`Canvas` 대신 30Hz 타이머(또는 `CADisplayLink`)와 고양이마다 `CALayer`(`contents`=프레임 `CGImage`, `magnificationFilter = .nearest`, 반전은 `transform`)로 그려도 됩니다. 모습이 바뀌지 않은 고양이 레이어는 건드리지 않고, `CATransaction.setDisableActions(true)`로 암시적 애니메이션을 끕니다. 동작 줄이기가 켜져 있으면 갱신을 초당 4번 이하로 줄입니다. 휴지통 안 고양이는 아이콘 세로 가운데보다 위쪽만 보이게 자릅니다.
+- [ ] **Step 7: 빌드·확인·커밋**
+
 ## 완료 기준
 
 - `swift test --package-path Packages/TaskbarCore` 전체 통과
 - Release 빌드 성공, 앱 실행 중
-- 설정에서 고양이를 켜면 주 화면 작업표시줄에 지정한 마릿수만큼 서로 다른 색 고양이가 보이고, 끄면 사라집니다.
+- 설정에서 고양이를 켜면 고른 화면(기본 주 화면)의 작업표시줄에 지정한 마릿수만큼 서로 다른 색 고양이가 보이고, 끄면 사라집니다.
 - 고양이 위를 클릭해도 작업표시줄 버튼이 눌립니다.
 - 동작 줄이기가 켜져 있으면 고양이가 움직이지 않습니다.
+- 고양이를 켠 상태의 앱 CPU 사용률이 화면 하나당 평균 3% 미만입니다.
