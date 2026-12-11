@@ -189,9 +189,16 @@ struct CatSimTests {
 
     @Test func frameMapping() {
         let sim = makeSim(world: world())
-        func frame(_ pose: CatPose, _ t: TimeInterval, rising: Bool = false) -> (column: Int, row: Int) {
+        func frame(
+            _ pose: CatPose, _ t: TimeInterval, rising: Bool = false, remaining: TimeInterval? = nil
+        ) -> (column: Int, row: Int) {
             var cat = Cat(id: 0, coat: .brown, position: .zero)
             cat.pose = pose
+            if let remaining {
+                cat.activity = pose == .sit ? .sit(remaining) : .sleep(remaining)
+            } else {
+                cat.activity = .inTrash
+            }
             cat.poseTime = t
             cat.rising = rising
             return sim.frame(for: cat)
@@ -204,14 +211,22 @@ struct CatSimTests {
         #expect(frame(.run, 0.07) == (1, 0))
         #expect(frame(.run, 0.13) == (2, 0))
         #expect(frame(.run, 0.19) == (0, 0))
-        #expect(frame(.sit, 0) == (0, 1))
-        #expect(frame(.sit, 0.2) == (1, 1))
-        #expect(frame(.sit, 0.4) == (2, 1))
-        #expect(frame(.sit, 10) == (2, 1))
-        #expect(frame(.sleep, 0) == (0, 2))
-        #expect(frame(.sleep, 0.26) == (1, 2))
-        #expect(frame(.sleep, 0.51) == (2, 2))
-        #expect(frame(.sleep, 0.76) == (0, 2))
+        #expect(frame(.sit, 0, remaining: 5) == (0, 1))
+        #expect(frame(.sit, 0.2, remaining: 5) == (1, 1))
+        #expect(frame(.sit, 0.4, remaining: 5) == (2, 1))
+        #expect(frame(.sit, 10, remaining: 5) == (2, 1))
+        #expect(frame(.sit, 5, remaining: 0.5) == (2, 1))
+        #expect(frame(.sit, 5, remaining: 0.3) == (1, 1))
+        #expect(frame(.sit, 5, remaining: 0.1) == (0, 1))
+        #expect(frame(.sit, 0.1, remaining: 0.4) == (2, 1))
+        #expect(frame(.sleep, 0, remaining: 20) == (0, 2))
+        #expect(frame(.sleep, 0.4, remaining: 20) == (0, 2))
+        #expect(frame(.sleep, 0.5, remaining: 20) == (1, 2))
+        #expect(frame(.sleep, 1.0, remaining: 20) == (2, 2))
+        #expect(frame(.sleep, 1.5, remaining: 20) == (1, 2))
+        #expect(frame(.sleep, 10, remaining: 0.4) == (0, 2))
+        #expect(frame(.sleep, 10, remaining: nil) == (2, 2))
+        #expect(frame(.sleep, 10.5, remaining: nil) == (1, 2))
         #expect(frame(.jump, 0, rising: true) == (0, 1))
         #expect(frame(.jump, 0, rising: false) == (1, 0))
     }

@@ -117,6 +117,9 @@ public struct CatSim: Sendable {
     static let gatherSpread: CGFloat = 16
     static let approachGap: CGFloat = 24
     static let sitFPS = 6.0
+    static let sitRiseTime: TimeInterval = 0.5
+    static let sleepEdgeTime: TimeInterval = 0.5
+    static let sleepFPS = 2.0
 
     public private(set) var cats: [Cat] = []
     /// 지금까지 일어난 우다다 횟수입니다.
@@ -184,10 +187,25 @@ public struct CatSim: Sendable {
         case .idle: (0, 0)
         case .walk: (Int(cat.poseTime * 8) % 3, 0)
         case .run: (Int(cat.poseTime * 16) % 3, 0)
-        case .sit: (min(Int(cat.poseTime * Self.sitFPS), 2), 1)
-        case .sleep: (Int(cat.poseTime * 4) % 3, 2)
+        case .sit: (sitColumn(for: cat), 1)
+        case .sleep: (sleepColumn(for: cat), 2)
         case .jump: cat.rising ? (0, 1) : (1, 0)
         }
+    }
+
+    /// 앉기는 열 0→1→2로 내려가 유지하다가, 남은 시간이 `sitRiseTime` 이하가 되면 2→1→0으로 일어납니다.
+    private func sitColumn(for cat: Cat) -> Int {
+        if case .sit(let remaining) = cat.activity, remaining <= Self.sitRiseTime {
+            return max(2 - Int((Self.sitRiseTime - remaining) * Self.sitFPS), 0)
+        }
+        return min(Int(cat.poseTime * Self.sitFPS), 2)
+    }
+
+    /// 잠자기는 열 0으로 시작해 열 1·2를 번갈아 보여 주고, 깨기 직전에 열 0으로 돌아옵니다.
+    private func sleepColumn(for cat: Cat) -> Int {
+        if case .sleep(let remaining) = cat.activity, remaining <= Self.sleepEdgeTime { return 0 }
+        guard cat.poseTime >= Self.sleepEdgeTime else { return 0 }
+        return 1 + Int((cat.poseTime - Self.sleepEdgeTime) * Self.sleepFPS) % 2
     }
 
     // MARK: - 상태 기계
