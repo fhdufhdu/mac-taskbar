@@ -11,10 +11,33 @@ final class ThumbnailProvider {
     /// 창 서버 번호별로 마지막에 받은 `SCWindow`입니다. 모든 대상 창이 여기 있으면 공유 가능한 창 목록을 다시 받지 않습니다.
     private var known: [CGWindowID: SCWindow] = [:]
 
-    /// `windows` 가운데 최소화되지 않은 창을 `maxSize`(픽셀) 안에 비율을 지켜 맞춘 이미지로 캡처해 창 ID별로 돌려줍니다.
+    /// 창 ID별로 마지막에 캡처한 이미지입니다. 최소화된 창은 캡처할 수 없어 이 이미지를 대신 보여 줍니다.
+    /// 모든 플라이아웃이 함께 쓰며, 오래된 것부터 지워 `lastImageLimit`개까지만 둡니다.
+    private static var lastImages: [String: CGImage] = [:]
+    private static var lastImageOrder: [String] = []
+    private static let lastImageLimit = 64
+
+    /// `windows`를 `maxSize`(픽셀) 안에 비율을 지켜 맞춘 이미지로 캡처해 창 ID별로 돌려줍니다.
+    /// 최소화된 창은 캡처할 수 없어, 최소화되기 전에 마지막으로 캡처한 이미지가 있으면 그 이미지를 돌려줍니다.
     /// `SCWindow`는 창 서버 번호가 같은 창으로 맞춥니다. 번호를 모르는 창만 제목과 프레임이 가까운 창으로 맞춥니다.
     func thumbnails(for windows: [WindowSummary], pid: Int32, maxSize: CGSize) async -> [String: CGImage] {
-        let targets = windows.filter { !$0.isMinimized }
+        var images: [String: CGImage] = [:]
+        for window in windows where window.isMinimized {
+            images[window.id] = Self.lastImages[window.id]
+        }
+        let captured = await captureVisible(windows.filter { !$0.isMinimized }, pid: pid, maxSize: maxSize)
+        for (id, image) in captured { Self.remember(image, for: id) }
+        return images.merging(captured) { _, new in new }
+    }
+
+    private static func remember(_ image: CGImage, for id: String) {
+        if lastImages.updateValue(image, forKey: id) == nil { lastImageOrder.append(id) }
+        while lastImageOrder.count > lastImageLimit {
+            lastImages[lastImageOrder.removeFirst()] = nil
+        }
+    }
+
+    private func captureVisible(_ targets: [WindowSummary], pid: Int32, maxSize: CGSize) async -> [String: CGImage] {
         guard !targets.isEmpty, ScreenRecordingPermission.isGranted else { return [:] }
         let cached = targets.compactMap { target in target.windowNumber.flatMap { known[$0] }.map { (target, $0) } }
         if cached.count == targets.count {

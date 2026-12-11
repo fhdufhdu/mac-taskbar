@@ -50,6 +50,8 @@ public struct TaskbarSettings: Codable, Equatable, Sendable {
     /// 다크 모드 작업표시줄 배경색(`#RRGGBB`)이다. nil이면 기본 색이다.
     public var taskbarColorDark: String?
 
+    /// 미리보기를 띄우지 않은 동안에도 맨 앞 창을 캡처해 두는지 여부이다.
+    public var captureWindowsInBackground: Bool
     /// 작업표시줄 고양이를 보여주는지 여부이다.
     public var catsEnabled: Bool
     /// 작업표시줄 고양이 수이다. `catCountRange` 안으로 맞춘다.
@@ -101,6 +103,7 @@ public struct TaskbarSettings: Codable, Equatable, Sendable {
         taskbarColorDark: String? = nil,
         menuAppearance: FlyoutAppearance = .taskbar,
         previewAppearance: FlyoutAppearance = .taskbar,
+        captureWindowsInBackground: Bool = true,
         catsEnabled: Bool = false,
         catCount: Int = TaskbarSettings.defaultCatCount,
         catDisplays: [String] = []
@@ -119,6 +122,7 @@ public struct TaskbarSettings: Codable, Equatable, Sendable {
         self.taskbarColorDark = Self.validColor(taskbarColorDark)
         self.menuAppearance = menuAppearance
         self.previewAppearance = previewAppearance
+        self.captureWindowsInBackground = captureWindowsInBackground
         self.catsEnabled = catsEnabled
         self.catCount = Self.clampedCatCount(catCount)
         self.catDisplays = Self.deduplicated(catDisplays)
@@ -145,6 +149,8 @@ public struct TaskbarSettings: Codable, Equatable, Sendable {
         menuAppearance = (try? container.decodeIfPresent(FlyoutAppearance.self, forKey: .menuAppearance)) ?? defaults.menuAppearance
         previewAppearance = (try? container.decodeIfPresent(FlyoutAppearance.self, forKey: .previewAppearance))
             ?? defaults.previewAppearance
+        captureWindowsInBackground = try container.decodeIfPresent(Bool.self, forKey: .captureWindowsInBackground)
+            ?? defaults.captureWindowsInBackground
         catsEnabled = try container.decodeIfPresent(Bool.self, forKey: .catsEnabled) ?? defaults.catsEnabled
         catCount = Self.clampedCatCount(
             try container.decodeIfPresent(Int.self, forKey: .catCount) ?? defaults.catCount)

@@ -58,6 +58,8 @@ enum TaskbarMetrics {
 extension TaskbarMetrics {
     /// macOS 앱 아이콘은 1024pt 캔버스 가운데 824pt 크기로 그려져 둘레가 비어 있습니다.
     /// 이 배율로 키워 그리면 눈에 보이는 아이콘 크기가 `iconSize`와 같아집니다.
+    /// 이미지가 없는 최소화된 창의 썸네일 자리에 그리는 앱 아이콘 크기입니다.
+    static let minimizedThumbIconSize: CGFloat = 48
     static let macIconScale: CGFloat = 1024 / 824
 }
 

@@ -88,7 +88,7 @@ final class WindowsFlyoutModel {
         if latest.map(\.id) != windows.map(\.id) { await applyWindowSetChange(latest) }
         windows = latest
         guard capturesThumbnails else { return true }
-        var images = thumbnails.filter { entry in latest.contains { $0.id == entry.key && !$0.isMinimized } }
+        var images = thumbnails.filter { entry in latest.contains { $0.id == entry.key } }
         let scale = screen.backingScaleFactor
         let maxPixelSize = CGSize(width: thumbSize.width * scale, height: thumbSize.height * scale)
         for (pid, group) in Dictionary(grouping: latest, by: \.pid) {

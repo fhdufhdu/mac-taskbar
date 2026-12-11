@@ -60,6 +60,10 @@ struct SettingsView: View {
                 DelayField(title: "미리보기 닫힘 지연", value: $store.settings.previewCloseDelayMs, isOwnWindow: isOwnWindow)
                 Toggle("호버 단축키(Q·W) 사용", isOn: $store.settings.hoverKeysEnabled)
                 Toggle("자기 화면에 있는 창만 표시", isOn: $store.settings.showOnlyOwnScreenWindows)
+                Toggle(isOn: $store.settings.captureWindowsInBackground) {
+                    Text("백그라운드에서 창 캡처")
+                    Text("미리보기를 띄우지 않은 동안에도 맨 앞 창을 캡처해 두어, 미리보기를 띄운 적 없이 최소화한 창도 썸네일이 보입니다. 끄면 보라색 화면 녹화 표시기가 뜨지 않고 DRM 영상의 깜빡임이 줄어드는 대신, 그런 창은 썸네일이 비어 보일 수 있습니다.")
+                }
             }
             Section("고양이") {
                 Toggle("작업표시줄 고양이", isOn: $store.settings.catsEnabled)

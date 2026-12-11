@@ -179,3 +179,15 @@ import Testing
     #expect(!decoded.catsEnabled)
     #expect(decoded.catCount == 2)
 }
+
+@Test func backgroundCaptureMissingKeyIsTrue() throws {
+    let decoded = try JSONDecoder().decode(TaskbarSettings.self, from: Data(#"{"showLabels":false}"#.utf8))
+    #expect(decoded.captureWindowsInBackground)
+    #expect(TaskbarSettings().captureWindowsInBackground)
+}
+
+@Test func backgroundCaptureRoundTripsOff() throws {
+    let off = TaskbarSettings(captureWindowsInBackground: false)
+    let decoded = try JSONDecoder().decode(TaskbarSettings.self, from: JSONEncoder().encode(off))
+    #expect(!decoded.captureWindowsInBackground)
+}

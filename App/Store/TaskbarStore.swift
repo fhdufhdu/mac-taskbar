@@ -32,6 +32,11 @@ final class TaskbarStore {
     @ObservationIgnored private var lookedUpPinNames: Set<String> = []
     @ObservationIgnored private var icons: [String: NSImage] = [:]
     @ObservationIgnored private var accessibilityObserver: (any NSObjectProtocol)?
+    @ObservationIgnored private let warmProvider = ThumbnailProvider()
+    @ObservationIgnored private var thumbnailWarmer: Task<Void, Never>?
+    private static let warmInterval: Duration = .seconds(2)
+    /// 버튼을 왼쪽 클릭할 때 버튼 ID로 부릅니다.
+    @ObservationIgnored var onItemClick: ((String) -> Void)?
 
     init(settings: SettingsStore, defaults: UserDefaults = .standard) {
         self.settings = settings
@@ -76,6 +81,34 @@ final class TaskbarStore {
             windowsMonitor.appsDidChange()
             rebuildSnapshots()
         }
+        startWarmingThumbnails()
+    }
+
+    /// "백그라운드에서 창 캡처" 설정이 켜져 있는 동안 맨 앞 앱의 포커스 창을 `warmInterval`마다 캡처해 둡니다.
+    /// 최소화된 창은 캡처할 수 없어서, 미리보기를 연 적 없는 창도 최소화된 뒤에는 이렇게 캡처해 둔 이미지를 보여 줍니다.
+    /// 설정은 매번 캡처 직전에 읽으므로 바꾸면 다음 차례부터 적용됩니다.
+    private func startWarmingThumbnails() {
+        thumbnailWarmer = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: Self.warmInterval)
+                await self?.warmFocusedThumbnail()
+            }
+        }
+    }
+
+    private func warmFocusedThumbnail() async {
+        guard settings.settings.captureWindowsInBackground,
+              let app = NSWorkspace.shared.frontmostApplication,
+              app.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return }
+        let pid = app.processIdentifier
+        let targets = windowsMonitor.windows(pid: pid).filter { $0.isFocused && !$0.isMinimized }.map {
+            WindowSummary(id: $0.id, title: $0.title, isMinimized: false, isFocused: true,
+                          frame: $0.frame, windowNumber: $0.windowNumber)
+        }
+        guard !targets.isEmpty else { return }
+        let scale = NSScreen.main?.backingScaleFactor ?? 2
+        let maxSize = CGSize(width: DesignTokens.thumbWidth * scale, height: DesignTokens.thumbHeight * scale)
+        _ = await warmProvider.thumbnails(for: targets, pid: pid, maxSize: maxSize)
     }
 
     /// 화면에 놓을 버튼 목록입니다. 설정이 "자기 화면 창만"이면 그 화면에 있는 창만 셉니다.
@@ -101,6 +134,7 @@ final class TaskbarStore {
 
     /// 버튼을 왼쪽 클릭했을 때의 동작을 지금 상태로 정해 실행합니다.
     func click(_ item: TaskbarItem) {
+        onItemClick?(item.id)
         let pids = pids(for: item)
         QuittingApps.shared.unmark(pids)
         let allWindows = pids.flatMap { windowsMonitor.windows(pid: $0) }

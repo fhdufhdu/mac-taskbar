@@ -29,11 +29,16 @@ private struct ThumbnailCard: View {
     /// 머리줄(아이콘, 제목, 닫기 버튼)이 들어갈 카드 안쪽 최소 너비입니다.
     private static let minContentWidth: CGFloat = 120
 
-    /// `thumbSize` 안에 창 비율대로 맞춘 썸네일 크기입니다. 최소화된 창이나 프레임을 모르는 창은 `thumbSize` 그대로입니다.
+    /// `thumbSize` 안에 창 비율대로 맞춘 썸네일 크기입니다. 최소화된 창은 마지막 이미지의 비율을 따르고,
+    /// 비율을 알 수 없으면 `thumbSize` 그대로입니다.
     private var imageSize: CGSize {
-        guard !window.isMinimized, let frame = window.frame, frame.width > 0, frame.height > 0 else { return thumbSize }
-        let scale = min(thumbSize.width / frame.width, thumbSize.height / frame.height)
-        return CGSize(width: (frame.width * scale).rounded(), height: (frame.height * scale).rounded())
+        let image = model.thumbnails[window.id]
+        let size = window.isMinimized
+            ? image.map { CGSize(width: $0.width, height: $0.height) }
+            : window.frame?.size
+        guard let size, size.width > 0, size.height > 0 else { return thumbSize }
+        let scale = min(thumbSize.width / size.width, thumbSize.height / size.height)
+        return CGSize(width: (size.width * scale).rounded(), height: (size.height * scale).rounded())
     }
 
     var body: some View {
@@ -86,14 +91,14 @@ private struct ThumbnailCard: View {
     private var thumbnail: some View {
         ZStack {
             Theme.swiftUIColor(DesignTokens.thumbPlaceholder)
-            if let image = model.thumbnails[window.id], !window.isMinimized {
+            if let image = model.thumbnails[window.id] {
                 Image(decorative: image, scale: 1)
                     .resizable()
                     .aspectRatio(contentMode: .fit)
             } else if window.isMinimized {
-                Text("최소화됨")
-                    .font(.system(size: TaskbarMetrics.captionFontSize))
-                    .foregroundStyle(Theme.swiftUIColor(DesignTokens.textSecondary))
+                Image(nsImage: model.icon)
+                    .resizable()
+                    .macIconFrame(TaskbarMetrics.minimizedThumbIconSize)
             }
         }
         .frame(width: imageSize.width, height: imageSize.height)
