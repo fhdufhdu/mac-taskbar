@@ -122,12 +122,58 @@ struct CatSimTests {
         sim.setCount(5)
         #expect(!sim.cats.contains { $0.inTrash })
         var reentered = false
-        for _ in 0..<(180 * 30) where !reentered {
+        for _ in 0..<(600 * 30) where !reentered {
             sim.step(dt: Self.dt, world: w)
             #expect(sim.cats.filter(\.inTrash).count <= 1)
             reentered = sim.cats.contains(where: \.inTrash)
         }
         #expect(reentered)
+    }
+
+    /// 휴지통이 계속 비어 있는 채로 누군가 들어갈 때까지 진행합니다.
+    private func runUntilInTrash(_ sim: inout CatSim, world w: CatWorld) {
+        for _ in 0..<(300 * 30) where !sim.cats.contains(where: \.inTrash) {
+            sim.step(dt: Self.dt, world: w)
+        }
+    }
+
+    @Test func trashCatLeavesAfterStay() {
+        let w = world(trashEmpty: true)
+        var sim = makeSim(world: w)
+        runUntilInTrash(&sim, world: w)
+        let entered = sim.cats.contains(where: \.inTrash)
+        #expect(entered)
+        var left = false
+        for _ in 0..<Int((60 + CatSim.jumpDuration + 1) * 30) where !left {
+            sim.step(dt: Self.dt, world: w)
+            left = !sim.cats.contains(where: \.inTrash)
+        }
+        #expect(left)
+    }
+
+    @Test func trashCooldownBlocksReentry() {
+        let w = world(trashEmpty: true)
+        var sim = makeSim(world: w)
+        runUntilInTrash(&sim, world: w)
+        while sim.cats.contains(where: \.inTrash) { sim.step(dt: Self.dt, world: w) }
+        for _ in 0..<(60 * 30) {
+            sim.step(dt: Self.dt, world: w)
+            #expect(!sim.cats.contains { $0.inTrash })
+        }
+    }
+
+    @Test func trashCatLeavesStraightToFloorUnderReduceMotion() throws {
+        var w = world(trashEmpty: true)
+        var sim = makeSim(world: w)
+        runUntilInTrash(&sim, world: w)
+        w.reduceMotion = true
+        let trash = try #require(w.trash)
+        for _ in 0..<(61 * 30) where sim.cats.contains(where: \.inTrash) {
+            sim.step(dt: Self.dt, world: w)
+        }
+        #expect(!sim.cats.contains { $0.inTrash })
+        #expect(sim.cats.allSatisfy { $0.position.y == w.floorY && $0.pose != .jump })
+        #expect(sim.cats.allSatisfy { !trash.contains(CGPoint(x: $0.position.x + 8, y: $0.position.y)) })
     }
 
     @Test func zoomiesChanceRespected() {
@@ -190,18 +236,19 @@ struct CatSimTests {
     @Test func frameMapping() {
         let sim = makeSim(world: world())
         func frame(
-            _ pose: CatPose, _ t: TimeInterval, rising: Bool = false, remaining: TimeInterval? = nil, onIcon: Bool = false
+            _ pose: CatPose, _ t: TimeInterval, rising: Bool = false, remaining: TimeInterval? = nil,
+            onIcon: Bool = false, inTrash: TimeInterval? = nil
         ) -> (column: Int, row: Int) {
             var cat = Cat(id: 0, coat: .brown, position: .zero)
             cat.pose = pose
-            if let remaining {
+            if let inTrash {
+                cat.activity = .inTrash(inTrash)
+            } else if let remaining {
                 if onIcon {
                     cat.activity = .onIcon("a", remaining)
                 } else {
                     cat.activity = pose == .sit ? .sit(remaining) : .sleep(remaining)
                 }
-            } else {
-                cat.activity = .inTrash
             }
             cat.poseTime = t
             cat.rising = rising
@@ -233,8 +280,9 @@ struct CatSimTests {
         #expect(frame(.sleep, 1.0, remaining: 20) == (2, 2))
         #expect(frame(.sleep, 1.5, remaining: 20) == (1, 2))
         #expect(frame(.sleep, 10, remaining: 0.4) == (0, 2))
-        #expect(frame(.sleep, 10, remaining: nil) == (2, 2))
-        #expect(frame(.sleep, 10.5, remaining: nil) == (1, 2))
+        #expect(frame(.sleep, 10, inTrash: 30) == (2, 2))
+        #expect(frame(.sleep, 10.5, inTrash: 30) == (1, 2))
+        #expect(frame(.sleep, 10, inTrash: 0.4) == (0, 2))
         #expect(frame(.jump, 0, rising: true) == (0, 1))
         #expect(frame(.jump, 0, rising: false) == (1, 0))
     }

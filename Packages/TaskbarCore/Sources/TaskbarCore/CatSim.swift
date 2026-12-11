@@ -74,7 +74,7 @@ enum Activity: Sendable {
     case onIcon(String, TimeInterval)
     case jump(Jump)
     case fall(vy: CGFloat)
-    case inTrash
+    case inTrash(TimeInterval)
     case run
 }
 
@@ -113,6 +113,8 @@ public struct CatSim: Sendable {
     static let sitTime = 3.0...8.0
     static let sleepTime = 10.0...30.0
     static let iconStayTime = 3.0...10.0
+    static let trashStayTime = 20.0...60.0
+    static let trashCooldown = 60.0...180.0
     static let gatherWait: TimeInterval = 3
     static let gatherSpread: CGFloat = 16
     static let approachGap: CGFloat = 24
@@ -127,6 +129,8 @@ public struct CatSim: Sendable {
     private var world: CatWorld
     private var rng: SplitMix64
     private var nextID = 0
+    /// 휴지통 고양이가 나온 뒤, 어떤 고양이도 휴지통을 고르지 않는 남은 시간입니다.
+    private var trashCooldownRemaining: TimeInterval = 0
 
     public init(count: Int, world: CatWorld, rng: some RandomNumberGenerator) {
         var source = rng
@@ -138,7 +142,10 @@ public struct CatSim: Sendable {
     /// 마릿수를 맞춥니다. 줄일 때는 뒤에서부터 지우고, 늘릴 때는 바닥에 새로 놓습니다.
     public mutating func setCount(_ n: Int) {
         let target = max(0, n)
-        if cats.count > target { cats.removeLast(cats.count - target) }
+        if cats.count > target {
+            if cats[target...].contains(where: \.inTrash) { startTrashCooldown() }
+            cats.removeLast(cats.count - target)
+        }
         while cats.count < target {
             let coat = CatCoat.allCases[cats.count % CatCoat.allCases.count]
             let x = CGFloat.random(in: 0...maxX, using: &rng)
@@ -152,6 +159,7 @@ public struct CatSim: Sendable {
 
     public mutating func step(dt: TimeInterval, world: CatWorld) {
         self.world = world
+        trashCooldownRemaining = max(0, trashCooldownRemaining - dt)
         for i in cats.indices {
             var cat = cats[i]
             advance(&cat, index: i, dt: dt)
@@ -172,6 +180,7 @@ public struct CatSim: Sendable {
             let offset = CGFloat.random(in: -Self.gatherSpread...Self.gatherSpread, using: &rng)
             cat.zoomTarget = clampX(rect.midX - Self.sprite / 2 + offset)
             if cat.inTrash || cat.position.y > world.floorY {
+                if cat.inTrash { startTrashCooldown() }
                 startFall(&cat)
             } else {
                 cat.activity = .run
@@ -207,7 +216,11 @@ public struct CatSim: Sendable {
 
     /// 잠자기는 열 0으로 시작해 열 1·2를 번갈아 보여 주고, 깨기 직전에 열 0으로 돌아옵니다.
     private func sleepColumn(for cat: Cat) -> Int {
-        if case .sleep(let remaining) = cat.activity, remaining <= Self.sleepEdgeTime { return 0 }
+        let remaining: TimeInterval? = switch cat.activity {
+        case .sleep(let t), .inTrash(let t): t
+        default: nil
+        }
+        if let remaining, remaining <= Self.sleepEdgeTime { return 0 }
         guard cat.poseTime >= Self.sleepEdgeTime else { return 0 }
         return 1 + Int((cat.poseTime - Self.sleepEdgeTime) * Self.sleepFPS) % 2
     }
@@ -262,14 +275,13 @@ public struct CatSim: Sendable {
                 cat.position.y = world.floorY
                 chooseNext(&cat, index: index)
             }
-        case .inTrash:
-            guard let trash = availableTrash else {
-                cat.inTrash = false
-                if world.reduceMotion { return startFall(&cat) }
-                return startJump(&cat, to: CGPoint(x: hopDownX(cat), y: world.floorY), landing: .floor)
+        case .inTrash(let t):
+            guard let trash = availableTrash, t - dt > 0 else {
+                return leaveTrash(&cat, index: index)
             }
             cat.position = trashSpot(trash)
             cat.pose = .sleep
+            cat.activity = .inTrash(t - dt)
         case .run:
             guard let target = cat.zoomTarget else { return chooseNext(&cat, index: index) }
             cat.position.y = world.floorY
@@ -311,7 +323,7 @@ public struct CatSim: Sendable {
         if !world.reduceMotion {
             choices += [(.walk, 3)]
             if !world.iconTops.isEmpty { choices.append((.icon, 2.5)) }
-            if availableTrash != nil, !cats.indices.contains(where: { $0 != index && cats[$0].claimsTrash }) {
+            if availableTrash != nil, trashCooldownRemaining <= 0, !cats.indices.contains(where: { $0 != index && cats[$0].claimsTrash }) {
                 choices.append((.trash, 2))
             }
         }
@@ -355,9 +367,26 @@ public struct CatSim: Sendable {
             guard let trash = availableTrash, !taken else { return startFall(&cat) }
             cat.position = trashSpot(trash)
             cat.inTrash = true
-            cat.activity = .inTrash
+            cat.activity = .inTrash(random(Self.trashStayTime))
             cat.pose = .sleep
         }
+    }
+
+    /// 휴지통에서 나옵니다. 동작 줄이기에서는 옆 바닥으로 바로 옮기고, 아니면 바닥으로 점프합니다.
+    private mutating func leaveTrash(_ cat: inout Cat, index: Int) {
+        startTrashCooldown()
+        cat.inTrash = false
+        let floor = CGPoint(x: hopDownX(cat), y: world.floorY)
+        if world.reduceMotion {
+            cat.position = floor
+            chooseNext(&cat, index: index)
+        } else {
+            startJump(&cat, to: floor, landing: .floor)
+        }
+    }
+
+    private mutating func startTrashCooldown() {
+        trashCooldownRemaining = random(Self.trashCooldown)
     }
 
     private mutating func startIdle(_ cat: inout Cat) {
