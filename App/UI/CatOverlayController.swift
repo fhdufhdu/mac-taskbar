@@ -1,32 +1,102 @@
 import AppKit
 import Observation
-import SwiftUI
 import TaskbarCore
 
-/// 주 화면 작업표시줄 위에 고양이 패널을 띄웁니다. 설정이 꺼져 있으면 패널과 시뮬레이션을 두지 않습니다.
+extension NSScreen {
+    /// 이 화면의 디스플레이 ID입니다.
+    var displayID: CGDirectDisplayID? {
+        (deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
+    }
+
+    /// 다시 연결해도 바뀌지 않는 디스플레이 UUID 문자열입니다.
+    var displayUUID: String? {
+        guard let id = displayID, let uuid = CGDisplayCreateUUIDFromDisplayID(id)?.takeRetainedValue() else {
+            return nil
+        }
+        return CFUUIDCreateString(nil, uuid) as String
+    }
+}
+
+/// 고양이가 나올 화면을 고릅니다.
+enum CatDisplays {
+    /// `screens` 중 UUID가 `selected`에 있는 화면입니다. 하나도 없으면 주 화면(첫 화면)입니다.
+    static func targets(_ screens: [NSScreen], selected: [String]) -> [NSScreen] {
+        let chosen = screens.filter { $0.displayUUID.map(selected.contains) ?? false }
+        if !chosen.isEmpty { return chosen }
+        return screens.first.map { [$0] } ?? []
+    }
+}
+
+/// 화면 하나의 고양이 패널과 시뮬레이션입니다.
+@MainActor
+private final class CatScreen {
+    var model: ScreenModel
+    var screen: NSScreen
+    let box: CatSimBox
+    let panel: NSPanel
+    let view: CatLayerView
+
+    init(model: ScreenModel, screen: NSScreen, box: CatSimBox, frame: NSRect) {
+        self.model = model
+        self.screen = screen
+        self.box = box
+        view = CatLayerView(frame: NSRect(origin: .zero, size: frame.size))
+        panel = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel],
+                        backing: .buffered, defer: false)
+        panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.dockWindow)) + 1)
+        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenNone]
+        panel.ignoresMouseEvents = true
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = false
+        panel.hidesOnDeactivate = false
+        panel.isReleasedWhenClosed = false
+        panel.setAccessibilityElement(false)
+        panel.contentView = view
+        panel.orderFrontRegardless()
+    }
+
+    func close() {
+        panel.orderOut(nil)
+        panel.contentView = nil
+        panel.close()
+    }
+}
+
+/// 고른 화면마다 작업표시줄 위에 고양이 패널을 띄웁니다. 설정이 꺼져 있으면 패널과 시뮬레이션을 두지 않습니다.
+/// 타이머 하나가 모든 화면의 시뮬레이션을 진행하고, 바뀐 고양이 레이어만 고칩니다.
 @MainActor
 final class CatOverlayController {
     /// 막대 위로 고양이가 점프할 수 있게 패널을 더 높이는 값입니다.
     private static let headroom: CGFloat = 32
     private static let floorY: CGFloat = 2
+    /// 휴지통 입구선이 휴지통 아이콘 윗변보다 아래로 들어간 값입니다.
+    private static let trashRimInset: CGFloat = 3
+    /// 휴지통 안 고양이가 입구선 위로 내보이는 스프라이트 윗부분 높이(귀·이마·눈)입니다.
+    private static let trashPeek: CGFloat = 10
+    private static let interval: TimeInterval = 1.0 / 30
+    /// 동작 줄이기가 켜져 있을 때의 갱신 간격입니다.
+    private static let reducedInterval: TimeInterval = 0.25
 
     private let store: TaskbarStore
-    private var model: ScreenModel?
-    private var screen: NSScreen?
-    private var panel: NSPanel?
-    private var box: CatSimBox?
+    private var screens: [(model: ScreenModel, screen: NSScreen)] = []
+    private var cats: [CGDirectDisplayID: CatScreen] = [:]
+    private var timer: Timer?
+    private var timerInterval: TimeInterval = 0
     /// 마지막으로 건 관찰의 번호입니다. 이전 관찰이 알려 온 변경은 무시합니다.
     private var trackingGeneration = 0
 
     init(store: TaskbarStore) {
         self.store = store
-        store.onItemClick = { [weak self] id in self?.box?.sim.noteIconClick(id) }
+        store.onItemClick = { [weak self] id in
+            guard let self else { return }
+            for entry in cats.values { entry.box.sim.noteIconClick(id) }
+        }
     }
 
-    /// 고양이를 놓을 화면과 그 화면의 막대 모델을 정합니다. 화면 구성이 바뀔 때마다 다시 부릅니다.
-    func attach(model: ScreenModel, screen: NSScreen) {
-        self.model = model
-        self.screen = screen
+    /// 연결된 화면과 그 화면의 막대 모델입니다. 화면 구성이 바뀔 때마다 다시 부릅니다.
+    func attach(screens: [(model: ScreenModel, screen: NSScreen)]) {
+        self.screens = screens
         track()
     }
 
@@ -46,50 +116,82 @@ final class CatOverlayController {
 
     private func update() {
         let settings = store.settings.settings
-        guard settings.catsEnabled, let screen, let layout = model?.layout else { return teardown() }
-        let frame = NSRect(x: screen.frame.minX, y: screen.frame.minY, width: screen.frame.width,
-                           height: layout.barHeight + Self.headroom)
-        if let box {
-            if box.sim.cats.count != settings.catCount { box.sim.setCount(settings.catCount) }
-        } else if let world = makeWorld() {
-            box = CatSimBox(sim: CatSim(count: settings.catCount, world: world, rng: SystemRandomNumberGenerator()))
+        let targets = settings.catsEnabled
+            ? CatDisplays.targets(screens.map(\.screen), selected: settings.catDisplays) : []
+        let targetIDs = Set(targets.compactMap(\.displayID))
+        for id in cats.keys where !targetIDs.contains(id) {
+            cats[id]?.close()
+            cats[id] = nil
         }
-        guard let box else { return }
-        let panel = panel ?? makePanel(box: box, frame: frame)
-        if panel.frame != frame { panel.setFrame(frame, display: true) }
-        self.panel = panel
+        for (model, screen) in screens {
+            guard let id = screen.displayID, targetIDs.contains(id), let layout = model.layout else { continue }
+            let frame = NSRect(x: screen.frame.minX, y: screen.frame.minY, width: screen.frame.width,
+                               height: layout.barHeight + Self.headroom)
+            if let entry = cats[id] {
+                entry.model = model
+                entry.screen = screen
+                if entry.box.sim.cats.count != settings.catCount { entry.box.sim.setCount(settings.catCount) }
+                if entry.panel.frame != frame { entry.panel.setFrame(frame, display: false) }
+            } else if let world = makeWorld(model: model, screen: screen) {
+                let sim = CatSim(count: settings.catCount, world: world, rng: SystemRandomNumberGenerator())
+                cats[id] = CatScreen(model: model, screen: screen, box: CatSimBox(sim: sim), frame: frame)
+            }
+        }
+        scheduleTimer()
     }
 
-    private func teardown() {
-        panel?.orderOut(nil)
-        panel?.contentView = nil
-        panel?.close()
-        panel = nil
-        box = nil
+    /// 고양이가 있으면 동작 줄이기 여부에 맞는 간격으로 타이머를 돌리고, 없으면 멈춥니다.
+    private func scheduleTimer() {
+        let interval = cats.isEmpty ? 0 : (Theme.reduceMotion ? Self.reducedInterval : Self.interval)
+        guard interval != timerInterval else { return }
+        timer?.invalidate()
+        timer = nil
+        timerInterval = interval
+        guard interval > 0 else { return }
+        let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.tick() }
+        }
+        timer.tolerance = interval / 5
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
     }
 
-    private func makePanel(box: CatSimBox, frame: NSRect) -> NSPanel {
-        let panel = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel],
-                            backing: .buffered, defer: false)
-        panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.dockWindow)) + 1)
-        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenNone]
-        panel.ignoresMouseEvents = true
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hasShadow = false
-        panel.hidesOnDeactivate = false
-        panel.isReleasedWhenClosed = false
-        let hosting = NSHostingView(rootView: CatOverlayView(box: box) { [weak self] in self?.makeWorld() })
-        hosting.sizingOptions = []
-        panel.contentView = hosting
-        panel.orderFrontRegardless()
-        return panel
+    private func tick() {
+        let now = Date()
+        for entry in cats.values {
+            guard let world = makeWorld(model: entry.model, screen: entry.screen) else { continue }
+            entry.box.advance(to: now, world: world)
+            entry.view.render(looks(of: entry.box.sim, world: world))
+        }
+        scheduleTimer()
+    }
+
+    /// 고양이마다 그릴 모습입니다. 휴지통 안 고양이는 휴지통 가운데에서 스프라이트 윗부분 `trashPeek`만
+    /// 입구선 위로 보이고, 입구선 아래는 잘립니다.
+    private func looks(of sim: CatSim, world: CatWorld) -> [Int: CatLook] {
+        let side = CGFloat(CatSprites.size)
+        var result: [Int: CatLook] = [:]
+        for cat in sim.cats {
+            let frame = sim.frame(for: cat)
+            guard let rows = CatSprites.frames[cat.coat], rows.indices.contains(frame.row),
+                  rows[frame.row].indices.contains(frame.column) else { continue }
+            var origin = CGPoint(x: cat.position.x.rounded(), y: cat.position.y.rounded())
+            var visible = CGRect(x: 0, y: 0, width: side, height: side)
+            if cat.inTrash, let trash = world.trash {
+                let rimY = trash.maxY - Self.trashRimInset
+                origin = CGPoint(x: (trash.midX - side / 2).rounded(), y: (rimY + Self.trashPeek - side).rounded())
+                visible = CGRect(x: 0, y: side - Self.trashPeek, width: side, height: Self.trashPeek)
+            }
+            result[cat.id] = CatLook(image: rows[frame.row][frame.column], origin: origin,
+                                     mirrored: cat.facingRight, visible: visible)
+        }
+        return result
     }
 
     /// 막대 레이아웃(위가 y=0)을 패널 좌표(아래가 y=0)의 세계로 바꿉니다.
     /// 아이콘 사각형은 버튼 가운데의 아이콘 크기 정사각형이고, 잘린 버튼은 뺍니다.
-    private func makeWorld() -> CatWorld? {
-        guard let model, let screen, let layout = model.layout else { return nil }
+    private func makeWorld(model: ScreenModel, screen: NSScreen) -> CatWorld? {
+        guard let layout = model.layout else { return nil }
         let side = layout.sizeClass == .compact ? DesignTokens.iconSizeCompact : DesignTokens.iconSize
         func iconRect(_ frame: CGRect) -> CGRect {
             CGRect(x: frame.midX - side / 2, y: layout.barHeight - frame.midY - side / 2, width: side, height: side)

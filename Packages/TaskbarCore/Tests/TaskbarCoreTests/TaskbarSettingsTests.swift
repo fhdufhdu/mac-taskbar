@@ -141,6 +141,27 @@ import Testing
     #expect(settings.catCount == 2)
 }
 
+@Test func catDisplaysDefaultEmpty() {
+    #expect(TaskbarSettings().catDisplays == [])
+}
+
+@Test func catDisplaysDedup() throws {
+    #expect(TaskbarSettings(catDisplays: ["B", "A", "B", "C", "A"]).catDisplays == ["B", "A", "C"])
+    var settings = TaskbarSettings()
+    settings.catDisplays = ["X", "X", "Y"]
+    #expect(settings.catDisplays == ["X", "Y"])
+    let decoded = try JSONDecoder().decode(TaskbarSettings.self, from: Data(#"{"catDisplays":["A","A","B"]}"#.utf8))
+    #expect(decoded.catDisplays == ["A", "B"])
+    let roundTrip = try JSONDecoder().decode(
+        TaskbarSettings.self, from: JSONEncoder().encode(TaskbarSettings(catDisplays: ["U1", "U2"])))
+    #expect(roundTrip.catDisplays == ["U1", "U2"])
+}
+
+@Test func oldSettingsDecodeCatDisplays() throws {
+    let decoded = try JSONDecoder().decode(TaskbarSettings.self, from: Data(#"{"showLabels":false}"#.utf8))
+    #expect(decoded.catDisplays == [])
+}
+
 @Test func catCountClamped() throws {
     #expect(TaskbarSettings(catCount: 0).catCount == 1)
     #expect(TaskbarSettings(catCount: 9).catCount == 5)

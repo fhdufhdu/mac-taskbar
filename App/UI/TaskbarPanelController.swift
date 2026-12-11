@@ -23,8 +23,8 @@ final class TaskbarPanelController {
     private(set) var panels: [CGDirectDisplayID: NSPanel] = [:]
     /// 화면별 막대 높이가 바뀔 때마다 부릅니다.
     var onReservationChange: (([CGDirectDisplayID: CGFloat]) -> Void)?
-    /// 화면 구성을 맞출 때마다 주 화면과 그 화면의 모델로 부릅니다.
-    var onMainScreen: ((ScreenModel, NSScreen) -> Void)?
+    /// 화면 구성을 맞출 때마다 연결된 화면(주 화면이 먼저)과 각 화면의 모델로 부릅니다.
+    var onScreens: (([(model: ScreenModel, screen: NSScreen)]) -> Void)?
 
     init(store: TaskbarStore) {
         self.store = store
@@ -45,7 +45,7 @@ final class TaskbarPanelController {
 
     /// 화면 목록에 맞춰 패널을 만들고 지웁니다.
     private func syncPanels() {
-        let screens = Dictionary(NSScreen.screens.compactMap { screen in displayID(of: screen).map { ($0, screen) } },
+        let screens = Dictionary(NSScreen.screens.compactMap { screen in screen.displayID.map { ($0, screen) } },
                                  uniquingKeysWith: { first, _ in first })
         let removed = panels.keys.filter { screens[$0] == nil }
         for id in removed {
@@ -64,9 +64,9 @@ final class TaskbarPanelController {
             panels[id] = makePanel(for: screen, model: model)
             created += 1
         }
-        if let main = NSScreen.screens.first, let id = displayID(of: main), let model = models[id] {
-            onMainScreen?(model, main)
-        }
+        onScreens?(NSScreen.screens.compactMap { screen in
+            screen.displayID.flatMap { models[$0] }.map { (model: $0, screen: screen) }
+        })
         Self.logger.info("panels synced: created \(created), removed \(removed.count), total \(self.panels.count)")
     }
 
@@ -103,7 +103,7 @@ final class TaskbarPanelController {
     private func refresh() {
         var heights: [CGDirectDisplayID: CGFloat] = [:]
         for screen in NSScreen.screens {
-            guard let id = displayID(of: screen), let panel = panels[id], let model = models[id] else { continue }
+            guard let id = screen.displayID, let panel = panels[id], let model = models[id] else { continue }
             let items = store.items(for: screen)
             let result = TaskbarLayout.layout(LayoutInput(
                 barWidth: screen.frame.width,
@@ -128,9 +128,5 @@ final class TaskbarPanelController {
     private func labelWidth(for item: TaskbarItem) -> CGFloat? {
         guard item.isRunning else { return nil }
         return ceil((item.label as NSString).size(withAttributes: [.font: TaskbarMetrics.captionFont]).width)
-    }
-
-    private func displayID(of screen: NSScreen) -> CGDirectDisplayID? {
-        (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
     }
 }

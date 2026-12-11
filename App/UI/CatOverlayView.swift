@@ -1,5 +1,4 @@
 import AppKit
-import SwiftUI
 import TaskbarCore
 
 /// 털 색별로 칠한 16×16 프레임 이미지입니다. 시트는 3열 3행이고 그림은 왼쪽을 봅니다.
@@ -74,60 +73,77 @@ final class CatSimBox {
     }
 }
 
-/// 한 마리를 그릴 이미지와 자리입니다. 좌표는 패널 좌표(아래가 y=0)입니다.
-struct CatSprite {
+/// 한 마리의 모습입니다. 좌표는 패널 좌표(아래가 y=0)이고 점 단위로 맞춥니다.
+struct CatLook: Equatable {
     let image: CGImage
     let origin: CGPoint
     let mirrored: Bool
-    /// 이 y보다 위에 있는 부분만 그립니다. nil이면 전부 그립니다.
-    let visibleFromY: CGFloat?
+    /// 스프라이트 사각형 중 보이는 부분입니다. 스프라이트 좌표(왼쪽 아래가 0,0)입니다.
+    let visible: CGRect
+
+    static func == (lhs: CatLook, rhs: CatLook) -> Bool {
+        lhs.image === rhs.image && lhs.origin == rhs.origin && lhs.mirrored == rhs.mirrored
+            && lhs.visible == rhs.visible
+    }
 }
 
-/// 고양이 패널의 내용입니다. 초당 최대 30번 시뮬레이션을 진행하고 그립니다.
-struct CatOverlayView: View {
-    let box: CatSimBox
-    /// 지금의 세계를 만듭니다. 막대 레이아웃이 없으면 nil입니다.
-    let world: @MainActor () -> CatWorld?
+/// 고양이 패널의 내용입니다. 고양이마다 레이어 하나를 두고, 모습이 바뀐 고양이만 고칩니다.
+/// 손쉬운 사용 트리에는 나타나지 않습니다.
+final class CatLayerView: NSView {
+    /// 고양이마다 보이는 부분만큼 잘라 내는 바깥 레이어와 프레임 이미지를 담은 안쪽 레이어입니다.
+    private var layers: [Int: (clip: CALayer, sprite: CALayer)] = [:]
+    private var looks: [Int: CatLook] = [:]
 
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30)) { timeline in
-            let sprites = advance(to: timeline.date)
-            Canvas { context, size in
-                for sprite in sprites { Self.draw(sprite, in: &context, height: size.height) }
-            }
-        }
-        .accessibilityHidden(true)
-        .allowsHitTesting(false)
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        layer = CALayer()
+        wantsLayer = true
+        setAccessibilityElement(false)
     }
 
-    /// 시뮬레이션을 `date`까지 진행하고 그릴 목록을 만듭니다.
-    /// 휴지통 안 고양이는 휴지통 아이콘 위쪽 절반보다 위에 있는 부분만 보입니다.
-    private func advance(to date: Date) -> [CatSprite] {
-        guard let world = world() else { return [] }
-        box.advance(to: date, world: world)
-        return box.sim.cats.compactMap { cat in
-            let frame = box.sim.frame(for: cat)
-            guard let rows = CatSprites.frames[cat.coat], rows.indices.contains(frame.row),
-                  rows[frame.row].indices.contains(frame.column) else { return nil }
-            return CatSprite(
-                image: rows[frame.row][frame.column], origin: cat.position, mirrored: cat.facingRight,
-                visibleFromY: cat.inTrash ? world.trash.map { $0.minY + $0.height / 2 } : nil)
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    override func accessibilityChildren() -> [Any]? { [] }
+
+    /// 고양이 ID별 모습으로 레이어를 맞춥니다. 없는 고양이의 레이어는 지웁니다.
+    func render(_ next: [Int: CatLook]) {
+        guard let root = layer else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for id in layers.keys where next[id] == nil {
+            layers[id]?.clip.removeFromSuperlayer()
+            layers[id] = nil
+            looks[id] = nil
         }
+        for (id, look) in next where looks[id] != look {
+            let pair = layers[id] ?? makeLayers(in: root)
+            layers[id] = pair
+            apply(look, to: pair)
+            looks[id] = look
+        }
+        CATransaction.commit()
     }
 
-    /// 패널 좌표를 Canvas 좌표(위가 y=0)로 옮겨 그립니다.
-    private nonisolated static func draw(_ sprite: CatSprite, in context: inout GraphicsContext, height: CGFloat) {
+    private func makeLayers(in root: CALayer) -> (clip: CALayer, sprite: CALayer) {
+        let clip = CALayer()
+        clip.masksToBounds = true
+        let sprite = CALayer()
         let side = CGFloat(CatSprites.size)
-        let rect = CGRect(x: sprite.origin.x, y: height - sprite.origin.y - side, width: side, height: side)
-        let image = Image(decorative: sprite.image, scale: 1, orientation: sprite.mirrored ? .upMirrored : .up)
-            .interpolation(.none)
-        if let visibleFromY = sprite.visibleFromY {
-            context.drawLayer { layer in
-                layer.clip(to: Path(CGRect(x: 0, y: 0, width: rect.maxX + side, height: height - visibleFromY)))
-                layer.draw(image, in: rect)
-            }
-        } else {
-            context.draw(image, in: rect)
-        }
+        sprite.bounds = CGRect(x: 0, y: 0, width: side, height: side)
+        sprite.magnificationFilter = .nearest
+        sprite.minificationFilter = .nearest
+        clip.addSublayer(sprite)
+        root.addSublayer(clip)
+        return (clip, sprite)
+    }
+
+    private func apply(_ look: CatLook, to pair: (clip: CALayer, sprite: CALayer)) {
+        let side = CGFloat(CatSprites.size)
+        pair.clip.frame = look.visible.offsetBy(dx: look.origin.x, dy: look.origin.y)
+        pair.sprite.position = CGPoint(x: side / 2 - look.visible.minX, y: side / 2 - look.visible.minY)
+        pair.sprite.contents = look.image
+        pair.sprite.transform = look.mirrored ? CATransform3DMakeScale(-1, 1, 1) : CATransform3DIdentity
     }
 }

@@ -87,8 +87,8 @@ final class TaskbarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self?.windowAvoider.reevaluateAll()
             self?.applyRectangleGap()
         }
-        panelController.onMainScreen = { [weak self] model, screen in
-            self?.catController.attach(model: model, screen: screen)
+        panelController.onScreens = { [weak self] screens in
+            self?.catController.attach(screens: screens)
         }
         panelController.start()
         windowAvoider.start()

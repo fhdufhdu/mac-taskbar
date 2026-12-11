@@ -56,6 +56,10 @@ public struct TaskbarSettings: Codable, Equatable, Sendable {
     public var catCount: Int {
         didSet { catCount = Self.clampedCatCount(catCount) }
     }
+    /// 고양이가 나올 화면의 UUID 문자열 목록이다. 비어 있으면 주 화면이다. 중복은 처음 것만 남긴다.
+    public var catDisplays: [String] {
+        didSet { catDisplays = Self.deduplicated(catDisplays) }
+    }
 
     public static let previewDelayRange = 0...2000
     public static let catCountRange = 1...5
@@ -77,6 +81,11 @@ public struct TaskbarSettings: Codable, Equatable, Sendable {
         min(max(value, catCountRange.lowerBound), catCountRange.upperBound)
     }
 
+    private static func deduplicated(_ values: [String]) -> [String] {
+        var seen = Set<String>()
+        return values.filter { seen.insert($0).inserted }
+    }
+
     public init(
         hideDock: Bool = false,
         showOnlyOwnScreenWindows: Bool = false,
@@ -93,7 +102,8 @@ public struct TaskbarSettings: Codable, Equatable, Sendable {
         menuAppearance: FlyoutAppearance = .taskbar,
         previewAppearance: FlyoutAppearance = .taskbar,
         catsEnabled: Bool = false,
-        catCount: Int = TaskbarSettings.defaultCatCount
+        catCount: Int = TaskbarSettings.defaultCatCount,
+        catDisplays: [String] = []
     ) {
         self.hideDock = hideDock
         self.showOnlyOwnScreenWindows = showOnlyOwnScreenWindows
@@ -111,6 +121,7 @@ public struct TaskbarSettings: Codable, Equatable, Sendable {
         self.previewAppearance = previewAppearance
         self.catsEnabled = catsEnabled
         self.catCount = Self.clampedCatCount(catCount)
+        self.catDisplays = Self.deduplicated(catDisplays)
     }
 
     public init(from decoder: any Decoder) throws {
@@ -137,5 +148,7 @@ public struct TaskbarSettings: Codable, Equatable, Sendable {
         catsEnabled = try container.decodeIfPresent(Bool.self, forKey: .catsEnabled) ?? defaults.catsEnabled
         catCount = Self.clampedCatCount(
             try container.decodeIfPresent(Int.self, forKey: .catCount) ?? defaults.catCount)
+        catDisplays = Self.deduplicated(
+            try container.decodeIfPresent([String].self, forKey: .catDisplays) ?? defaults.catDisplays)
     }
 }

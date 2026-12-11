@@ -13,6 +13,7 @@ struct SettingsView: View {
     @State private var launchAtLogin = LaunchAtLogin.isEnabled
     @State private var launchAtLoginFailed = false
     @State private var loginToggleID = 0
+    @State private var connectedScreens = NSScreen.screens
 
     private static let loginFailureMessage = "로그인 시 실행 설정을 바꾸지 못했습니다."
 
@@ -68,6 +69,7 @@ struct SettingsView: View {
                     in: TaskbarSettings.catCountRange
                 )
                 .disabled(!store.settings.catsEnabled)
+                catDisplayList
             }
             Section("다른 앱") {
                 Toggle(isOn: $store.settings.rectangleGap) {
@@ -116,12 +118,44 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .frame(minWidth: 460, idealWidth: 460, minHeight: 360, idealHeight: 640)
         .onAppear(perform: refresh)
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in
+            connectedScreens = NSScreen.screens
+        }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             refresh()
         }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { notification in
             if isOwnWindow(notification) { refresh() }
         }
+    }
+
+    /// 연결된 화면마다 고양이를 보일지 고르는 토글입니다. 실제로 고양이가 나오는 화면이 켜진 상태로 보이고,
+    /// 켜진 화면이 하나뿐이면 그 토글은 끌 수 없습니다.
+    private var catDisplayList: some View {
+        let targets = CatDisplays.targets(connectedScreens, selected: store.settings.catDisplays)
+            .compactMap(\.displayUUID)
+        let screens = connectedScreens.compactMap { screen in screen.displayUUID.map { (uuid: $0, name: screen.localizedName) } }
+        return LabeledContent("고양이가 나올 화면") {
+            VStack(alignment: .leading) {
+                ForEach(screens, id: \.uuid) { screen in
+                    let isOn = targets.contains(screen.uuid)
+                    Toggle(screen.name, isOn: Binding(
+                        get: { isOn },
+                        set: { setCatDisplay(screen.uuid, on: $0, targets: targets) }))
+                    .disabled(isOn && targets.count == 1)
+                    .accessibilityHint("이 화면의 작업표시줄에 고양이를 보입니다.")
+                }
+            }
+        }
+        .disabled(!store.settings.catsEnabled)
+    }
+
+    /// 연결되지 않은 화면의 선택은 남기고, 연결된 화면은 지금 고양이가 나오는 화면에 `uuid`를 더하거나 뺍니다.
+    private func setCatDisplay(_ uuid: String, on: Bool, targets: [String]) {
+        let connected = Set(connectedScreens.compactMap(\.displayUUID))
+        var selected = store.settings.catDisplays.filter { !connected.contains($0) } + targets.filter { $0 != uuid }
+        if on { selected.append(uuid) }
+        store.settings.catDisplays = selected
     }
 
     private func permissionRow(title: String, granted: Bool, open: @escaping () -> Void) -> some View {
