@@ -23,6 +23,8 @@ final class TaskbarPanelController {
     private(set) var panels: [CGDirectDisplayID: NSPanel] = [:]
     /// 화면별 막대 높이가 바뀔 때마다 부릅니다.
     var onReservationChange: (([CGDirectDisplayID: CGFloat]) -> Void)?
+    /// 화면 구성을 맞출 때마다 주 화면과 그 화면의 모델로 부릅니다.
+    var onMainScreen: ((ScreenModel, NSScreen) -> Void)?
 
     init(store: TaskbarStore) {
         self.store = store
@@ -61,6 +63,9 @@ final class TaskbarPanelController {
             models[id] = model
             panels[id] = makePanel(for: screen, model: model)
             created += 1
+        }
+        if let main = NSScreen.screens.first, let id = displayID(of: main), let model = models[id] {
+            onMainScreen?(model, main)
         }
         Self.logger.info("panels synced: created \(created), removed \(removed.count), total \(self.panels.count)")
     }

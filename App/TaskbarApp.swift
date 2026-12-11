@@ -29,6 +29,7 @@ final class TaskbarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let store = SettingsStore()
     private lazy var taskbarStore = TaskbarStore(settings: store)
     private lazy var panelController = TaskbarPanelController(store: taskbarStore)
+    private lazy var catController = CatOverlayController(store: taskbarStore)
     private let dockController = DockAutohideController()
     private var termSource: DispatchSourceSignal?
     private var reservations: [CGDirectDisplayID: CGFloat] = [:]
@@ -85,6 +86,9 @@ final class TaskbarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self?.reservations = heights
             self?.windowAvoider.reevaluateAll()
             self?.applyRectangleGap()
+        }
+        panelController.onMainScreen = { [weak self] model, screen in
+            self?.catController.attach(model: model, screen: screen)
         }
         panelController.start()
         windowAvoider.start()
