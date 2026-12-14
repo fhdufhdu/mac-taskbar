@@ -1,4 +1,4 @@
-<!-- @dsCard group="Shell" height=300 width=960 subtitle="상태별 앱 버튼. 상태가 겹치면 두 표현을 함께 씁니다. 고정·비고정 구분선과 휴지통 위치." -->
+<!-- @dsCard group="Shell" height=364 width=960 subtitle="상태별 앱 버튼. 상태가 겹치면 두 표현을 함께 씁니다. 고정·비고정 구분선과 휴지통 위치." -->
 <div class="tb-stage">
   <div class="tb-bar" style="gap:16px">
     <button class="tb-btn icon-only" aria-label="고정됨, 실행 안 함"><span class="tb-icon-wrap"><span class="tb-icon s5" aria-hidden="true">M</span></span></button>
@@ -13,6 +13,13 @@
     <button class="tb-btn is-active is-focus"><span class="tb-icon-wrap"><span class="tb-icon s4" aria-hidden="true">F</span></span><span class="tb-label">맨 앞 + 포커스</span><span class="tb-ind"></span></button>
     <button class="tb-btn" style="max-width:120px"><span class="tb-icon-wrap"><span class="tb-icon s3" aria-hidden="true">B</span></span><span class="tb-label">아주 긴 창 제목은 말줄임으로 자릅니다</span><span class="tb-ind"></span></button>
     <button class="tb-btn icon-only" aria-label="레이블 숨김"><span class="tb-icon-wrap"><span class="tb-icon s2" aria-hidden="true">C</span></span><span class="tb-ind"></span></button>
+  </div>
+  <div class="tb-bar" style="gap:16px" aria-label="창이 둘 이상인 버튼">
+    <button class="tb-btn icon-only is-stacked" aria-label="창 여러 개, 실행 중"><span class="tb-icon-wrap"><span class="tb-icon s1" aria-hidden="true">T</span></span><span class="tb-ind"></span></button>
+    <button class="tb-btn icon-only is-stacked is-hover" aria-label="창 여러 개, 포인터 올림"><span class="tb-icon-wrap"><span class="tb-icon s3" aria-hidden="true">B</span></span><span class="tb-ind"></span></button>
+    <button class="tb-btn icon-only is-stacked is-active" aria-label="창 여러 개, 맨 앞"><span class="tb-icon-wrap"><span class="tb-icon s4" aria-hidden="true">F</span></span><span class="tb-ind"></span></button>
+    <button class="tb-btn is-stacked is-active"><span class="tb-icon-wrap"><span class="tb-icon s4" aria-hidden="true">F</span></span><span class="tb-label">창 여러 개, 맨 앞</span><span class="tb-ind"></span></button>
+    <button class="tb-btn is-stacked is-pressed"><span class="tb-icon-wrap"><span class="tb-icon s2" aria-hidden="true">C</span></span><span class="tb-label">창 여러 개, 누름</span><span class="tb-ind"></span></button>
   </div>
   <div class="tb-bar" aria-label="버튼 묶음 순서">
     <button class="tb-btn icon-only" aria-label="고정됨, 실행 안 함"><span class="tb-icon-wrap"><span class="tb-icon s5" aria-hidden="true">M</span></span></button>

@@ -12,6 +12,8 @@ struct TaskbarButtonView: View {
     let sizeClass: SizeClass
     /// 앱 영역 밖으로 넘쳐 잘렸으면 true입니다. 잘린 버튼은 보조 기술에서 숨깁니다.
     let isClipped: Bool
+    /// 이 화면에서 이 버튼의 미리보기가 열려 있으면 true를 돌려줍니다.
+    let isPreviewOpen: () -> Bool
     /// 포인터가 버튼 위로 들어오면 true, 나가면 false로 부릅니다.
     let onHoverChange: (Bool) -> Void
     /// 보조 기술의 기본 동작입니다. 클릭과 같습니다.
@@ -75,7 +77,7 @@ struct TaskbarButtonView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityHidden(isClipped)
         .accessibilityLabel(item.accessibilityLabel)
-        .accessibilityValue(isQuitting ? "종료 중" : "")
+        .accessibilityValue(item.accessibilityValue(isQuitting: isQuitting))
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { onActivate() }
         .accessibilityAction(.showMenu) { onContextMenu() }
@@ -89,8 +91,10 @@ struct TaskbarButtonView: View {
         }
     }
 
-    /// 포인터가 올라와 있거나 이 버튼의 우클릭 메뉴가 열려 있으면 호버 모양을 냅니다.
-    private var showsHover: Bool { isHovering || isDragging || FlyoutController.shared.menuOwner == item.id }
+    /// 포인터가 올라와 있거나 이 버튼의 우클릭 메뉴나 미리보기가 열려 있으면 호버 모양을 냅니다.
+    private var showsHover: Bool {
+        isHovering || isDragging || FlyoutController.shared.menuOwner == item.id || isPreviewOpen()
+    }
 
     private var fillColor: Color {
         if isPressed { return Theme.swiftUIColor(DesignTokens.buttonPressed) }
@@ -103,16 +107,13 @@ struct TaskbarButtonView: View {
     }
 
     private var background: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: DesignTokens.radiusSm).fill(fillColor)
-            if item.needsAttention {
-                AttentionFillView(flashes: !Theme.reduceMotion)
-            }
-            if item.isFrontmost {
-                RoundedRectangle(cornerRadius: DesignTokens.radiusSm)
-                    .strokeBorder(Theme.swiftUIStroke(DesignTokens.buttonStroke), lineWidth: 1)
-            }
-        }
+        let isStacked = item.cardCount(hasBackground: isPressed || item.isFrontmost || showsHover) == 2
+        // 대비 증가가 켜져 있으면 맨 앞이 아니어도 겹친 카드에 테두리를 둘러 두 장을 구분합니다.
+        let hasStroke = item.isFrontmost || (isStacked && Theme.increaseContrast)
+        return ButtonCardsView(
+            isStacked: isStacked, fill: fillColor,
+            stroke: hasStroke ? Theme.swiftUIStroke(DesignTokens.buttonStroke) : nil,
+            needsAttention: item.needsAttention)
         .animation(motion(DesignTokens.Motion.fast), value: fillColor)
     }
 

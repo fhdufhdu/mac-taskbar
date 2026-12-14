@@ -57,6 +57,7 @@ Taskbar는 macOS 독의 기능을 윈도우 11 작업표시줄 모양으로 얇�
 | 맨 앞 | `button-active` + `button-stroke` | 16pt `accent` |
 | 포인터 올림 | `button-hover` (맨 앞이면 `button-active-hover`) | 그대로 |
 | 누름 | `button-pressed`, 아이콘 0.9배 | 그대로 |
+| 창이 둘 이상 | 채움이 있을 때만 카드 두 장이 겹친 모양 | 그대로 |
 | 최소화된 창만 있음 | 채움 없음 | 6pt `indicator-rest` |
 | 키보드 포커스 | 포커스 링 | 그대로 |
 

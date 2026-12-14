@@ -16,4 +16,12 @@ extension TaskbarItem {
         if !isRunning { parts.append("실행 안 함") }
         return parts.joined(separator: ", ")
     }
+
+    /// 보조 기술이 읽는 값입니다. 창이 둘 이상이면 "창 N개", 종료를 기다리면 "종료 중"이 붙고, 둘 다 아니면 비어 있습니다.
+    public func accessibilityValue(isQuitting: Bool) -> String {
+        var parts: [String] = []
+        if windows.count >= 2 { parts.append("창 \(windows.count)개") }
+        if isQuitting { parts.append("종료 중") }
+        return parts.joined(separator: ", ")
+    }
 }

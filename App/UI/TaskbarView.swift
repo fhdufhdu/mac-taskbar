@@ -193,6 +193,7 @@ struct TaskbarView: View {
                             item: item, frame: frame, isDragging: isDragged,
                             labelMode: layout.labelMode, sizeClass: layout.sizeClass,
                             isClipped: layout.isButtonClipped(at: model.items.firstIndex { $0.id == item.id } ?? -1),
+                            isPreviewOpen: { FlyoutController.shared.isPreviewOpen(owner: item.id, on: model.displayID) },
                             onHoverChange: hoverHandler(for: item, frame: frame, barHeight: layout.barHeight),
                             onActivate: { model.activate(item.id, store: store) },
                             onContextMenu: { model.openContextMenu(for: item.id, store: store) },

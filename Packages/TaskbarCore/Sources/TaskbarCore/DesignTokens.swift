@@ -167,6 +167,8 @@ public enum DesignTokens {
     public static let buttonMinWidth: CGFloat = 40
     public static let buttonMaxWidth: CGFloat = 200
     public static let buttonPaddingX: CGFloat = 10
+    public static let buttonStackPeek: CGFloat = 3
+    public static let buttonStackGap: CGFloat = 1
     public static let iconSize: CGFloat = 24
     public static let iconSizeSmall: CGFloat = 16
     public static let indicatorWidthRest: CGFloat = 6
@@ -203,6 +205,8 @@ public enum DesignTokens {
         "buttonMinWidth": buttonMinWidth,
         "buttonMaxWidth": buttonMaxWidth,
         "buttonPaddingX": buttonPaddingX,
+        "buttonStackPeek": buttonStackPeek,
+        "buttonStackGap": buttonStackGap,
         "iconSize": iconSize,
         "iconSizeSmall": iconSizeSmall,
         "indicatorWidthRest": indicatorWidthRest,

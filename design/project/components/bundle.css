@@ -73,6 +73,27 @@
 .tb-btn.is-active:hover, .tb-btn.is-active.is-hover { background: var(--button-active-hover); }
 .tb-btn:active, .tb-btn.is-pressed { background: var(--button-pressed); }
 .tb-btn:active .tb-icon, .tb-btn.is-pressed .tb-icon { scale: 0.9; }
+/* 창이 둘 이상인 버튼. 채움이 있을 때만 카드 두 장으로 나누고, 버튼 크기와 내용 자리는 그대로 둡니다. */
+.tb-btn.is-stacked { isolation: isolate; }
+.tb-btn.is-stacked:is(:hover, :active, .is-hover, .is-active, .is-pressed) { --card: var(--button-hover); background: none; border-color: transparent; }
+.tb-btn.is-stacked.is-active { --card: var(--button-active); --card-stroke: var(--button-stroke); }
+.tb-btn.is-stacked.is-active:is(:hover, .is-hover) { --card: var(--button-active-hover); }
+.tb-btn.is-stacked:is(:active, .is-pressed) { --card: var(--button-pressed); }
+.tb-btn.is-stacked::before, .tb-btn.is-stacked::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  box-sizing: border-box;
+  background: var(--card, none);
+  border: 1px solid var(--card-stroke, transparent);
+}
+.tb-btn.is-stacked::before { inset: -1px calc(var(--button-stack-peek) + var(--button-stack-gap) - 1px) -1px -1px; border-radius: var(--radius-sm); }
+.tb-btn.is-stacked::after {
+  inset: calc(var(--button-stack-gap) - 1px) -1px calc(var(--button-stack-gap) - 1px) auto;
+  width: var(--button-stack-peek);
+  border-left: 0;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
 .tb-btn:focus-visible, .tb-btn.is-focus {
   outline: 2px solid var(--focus-outer);
   outline-offset: 1px;
@@ -250,6 +271,9 @@
 @media (prefers-reduced-transparency: reduce) {
   .tb-bar { background: var(--taskbar-bg-solid); backdrop-filter: none; -webkit-backdrop-filter: none; }
   .tb-flyout { background: var(--flyout-bg-solid); backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+@media (prefers-contrast: more) {
+  .tb-btn.is-stacked:is(:hover, :active, .is-hover, .is-active, .is-pressed) { --card-stroke: var(--text-secondary); }
 }
 @media (prefers-reduced-motion: reduce) {
   .tb-btn, .tb-icon, .tb-ind { transition-property: background-color, opacity; }

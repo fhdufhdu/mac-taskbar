@@ -56,6 +56,11 @@ final class FlyoutController {
     /// 우클릭 메뉴가 열려 있으면 그 메뉴를 연 버튼의 owner입니다. 버튼은 이 값으로 호버 모양을 유지합니다.
     var menuOwner: String? { presented?.kind == .menu ? presented?.owner : nil }
 
+    /// owner 버튼의 창 미리보기가 `displayID` 화면에 열려 있으면 true입니다. 버튼은 이 값으로 호버 모양을 유지합니다.
+    func isPreviewOpen(owner: String, on displayID: CGDirectDisplayID) -> Bool {
+        presented?.kind == .preview && presented?.owner == owner && presented?.screen.displayID == displayID
+    }
+
     /// `content`를 `anchor` 위에 엽니다. 이미 열려 있는 플라이아웃은 먼저 닫습니다.
     /// 메뉴만 키 창이 되며(방향키·Enter·Esc), 나머지는 키 포커스를 가져가지 않습니다.
     /// `rises`가 false면 아래에서 올라오지 않고 제자리에서 나타납니다.
