@@ -92,10 +92,10 @@ private let live = CGRect(x: 0, y: 0, width: 1440, height: 875)
     #expect(result.frame == CGRect(x: 0, y: 40, width: 1440, height: 835))
 }
 
-private func screenWithDock(thickness: Double = 48, stackedGap: Double? = nil) -> ReservedScreen {
+private func screenWithDock(thickness: Double = 48) -> ReservedScreen {
     ReservedScreen(
         id: 2, frame: CGRect(x: 0, y: 0, width: 1440, height: 900),
-        visibleFrame: CGRect(x: 0, y: 36, width: 1440, height: 839), thickness: thickness, stackedGap: stackedGap)
+        visibleFrame: CGRect(x: 0, y: 36, width: 1440, height: 839), thickness: thickness)
 }
 
 @Test func dockBehindTaskbarIsNotAddedToThickness() {
@@ -116,27 +116,4 @@ private func screenWithDock(thickness: Double = 48, stackedGap: Double? = nil) -
         liveVisibleFrame: screenWithDock().visibleFrame, tolerance: 8)
     #expect(result.frame == nil)
     #expect(result.fittedToCurrent)
-}
-
-@Test func windowRaisedByGapOnTopOfDockComesDown() {
-    let window = CGRect(x: 0, y: 84, width: 1440, height: 791)
-    #expect(WindowAvoidance.adjustedFrame(window: window, screen: screenWithDock(stackedGap: 48), tolerance: 8)
-        == CGRect(x: 0, y: 48, width: 1440, height: 827))
-}
-
-@Test func raisedWindowStaysWithoutStackedGap() {
-    let window = CGRect(x: 0, y: 84, width: 1440, height: 791)
-    #expect(WindowAvoidance.adjustedFrame(window: window, screen: screenWithDock(), tolerance: 8) == nil)
-}
-
-@Test func stackedGapNeedsCloseMatch() {
-    let window = CGRect(x: 0, y: 88, width: 1440, height: 787)
-    #expect(WindowAvoidance.adjustedFrame(window: window, screen: screenWithDock(stackedGap: 48), tolerance: 8) == nil)
-}
-
-@Test func stackedGapWithoutDockAlreadyFits() {
-    let screen = ReservedScreen(
-        id: 2, frame: CGRect(x: 0, y: 0, width: 1440, height: 900), visibleFrame: live, thickness: 48, stackedGap: 48)
-    let window = CGRect(x: 0, y: 48, width: 1440, height: 827)
-    #expect(WindowAvoidance.adjustedFrame(window: window, screen: screen, tolerance: 8) == nil)
 }

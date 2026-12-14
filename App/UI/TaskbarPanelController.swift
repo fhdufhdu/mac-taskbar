@@ -77,7 +77,7 @@ final class TaskbarPanelController {
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false)
-        // 독보다 한 층 위여서 화면 아래에 떠 있는 독을 가립니다.
+        // 독보다 한 층 위여서 Mission Control에서 나타나는 독을 가립니다.
         panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.dockWindow)) + 1)
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenNone]
         panel.isOpaque = false

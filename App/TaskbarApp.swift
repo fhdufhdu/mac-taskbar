@@ -142,14 +142,11 @@ final class TaskbarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         applyRectangleGap()
     }
 
-    /// 가장 높은 작업표시줄의 높이입니다.
-    private var tallestReservation: CGFloat? { reservations.values.max() }
-
     /// 켜져 있으면 Rectangle 아래쪽 간격을 가장 높은 작업표시줄 높이로 맞춥니다.
     /// 꺼져 있으면 이 앱이 맞춰 둔 간격만 지우고, 사용자가 직접 넣은 값은 그대로 둡니다.
     private func applyRectangleGap() {
         if store.settings.rectangleGap {
-            guard let height = tallestReservation else { return }
+            guard let height = reservations.values.max() else { return }
             RectangleGap.apply(height)
             managesRectangleGap = true
         } else if managesRectangleGap {
@@ -174,11 +171,10 @@ final class TaskbarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// 작업표시줄 패널이 있는 화면마다 지금의 프레임과 사용 가능 영역에 막대 높이를 더해 돌려줍니다.
     private func reservedScreens() -> [ReservedScreen] {
-        let stackedGap = store.settings.rectangleGap ? tallestReservation.map(Double.init) : nil
-        return NSScreen.screens.compactMap { screen in
+        NSScreen.screens.compactMap { screen in
             guard let id = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value,
                   let thickness = reservations[id] else { return nil }
-            return ReservedScreen(id: id, frame: screen.frame, visibleFrame: screen.visibleFrame, thickness: thickness, stackedGap: stackedGap)
+            return ReservedScreen(id: id, frame: screen.frame, visibleFrame: screen.visibleFrame, thickness: thickness)
         }
     }
 

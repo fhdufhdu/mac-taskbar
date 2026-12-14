@@ -2,7 +2,7 @@ import Foundation
 import OSLog
 import TaskbarCore
 
-/// 진짜 독을 화면 아래에 작게(아이콘 16pt) 두어 작업표시줄 뒤에 가리고, 원래 값으로 되돌린다.
+/// 진짜 독을 자동 가리기(지연 1000초)로 숨기고 작게(아이콘 16pt) 줄이며, 원래 값으로 되돌린다.
 @MainActor
 final class DockAutohideController {
     private nonisolated static let logger = Logger(subsystem: "app.taskbar.Taskbar", category: "dock")
@@ -23,7 +23,7 @@ final class DockAutohideController {
             saveOriginal(current)
         }
         guard !DockAutohide.isApplied(current) else { return }
-        Self.writeDockPrefs(DockAutohide.hiddenValues(original: savedOriginal ?? current))
+        Self.writeDockPrefs(DockAutohide.hiddenValues())
         restartDock(wait: false)
     }
 

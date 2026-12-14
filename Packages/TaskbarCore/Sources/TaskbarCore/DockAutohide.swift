@@ -16,20 +16,21 @@ public struct DockPrefsSnapshot: Codable, Equatable, Sendable {
 }
 
 /// 독을 작업표시줄 뒤에 둘 때 쓰는 값과 되돌릴 값을 계산한다.
-/// 독은 화면 아래에 가장 작은 아이콘(16pt)으로 늘 떠 있고, 한 층 위의 작업표시줄이 독과 튀어 오르는 아이콘을 가린다.
+/// 독은 자동 가리기로 숨어 화면 자리를 차지하지 않는다. Mission Control이 독을 꺼내거나 아이콘이 튀어 오를 때는
+/// 가장 작은 아이콘(16pt)으로 화면 아래에 나타나, 한 층 위의 작업표시줄이 가린다.
 public enum DockAutohide {
+    public static let hiddenDelay: Double = 1000
     public static let hiddenTileSize: Double = 16
     public static let hiddenOrientation = "bottom"
 
-    /// `original`에서 독을 작업표시줄 뒤에 두는 데 필요한 값만 바꾼다.
-    public static func hiddenValues(original: DockPrefsSnapshot) -> DockPrefsSnapshot {
+    public static func hiddenValues() -> DockPrefsSnapshot {
         DockPrefsSnapshot(
-            autohide: false, autohideDelay: original.autohideDelay,
+            autohide: true, autohideDelay: hiddenDelay,
             tileSize: hiddenTileSize, orientation: hiddenOrientation)
     }
 
     public static func isApplied(_ current: DockPrefsSnapshot) -> Bool {
-        current == hiddenValues(original: current)
+        current == hiddenValues()
     }
 
     /// 저장된 원래 값이 없고 현재 값이 숨김 상태가 아닐 때만 현재 값을 원래 값으로 저장한다.

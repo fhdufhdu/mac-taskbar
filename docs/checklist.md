@@ -12,7 +12,7 @@ Taskbar 최종 빌드(BASE 96767b2)를 `docs/intent.md`의 완료 기준과 구�
 
 | 기준 | 확인 방법 | 결과 | 근거 파일 |
 | --- | --- | --- | --- |
-| 1a. 독 숨기기 켜면 독을 16pt로 화면 아래에 두고 작업표시줄로 가림 | 실행 중 독 설정을 `defaults read`로 읽음(autohide=0, tilesize=16, orientation=bottom). 화면 캡처로 독이 보이지 않는 것을 확인 | ✅ | 화면과 `defaults read` 출력으로 확인(2026-12-14), 파일 없음 |
+| 1a. 독 숨기기 켜면 자동 가리기, 지연 1000초, 16pt 적용 | 실행 중 독 설정을 `defaults read`로 읽음(autohide=1, delay=1000, tilesize=16, orientation=bottom). Mission Control 화면 캡처로 독이 보이지 않는 것을 확인 | ✅ | 화면과 `defaults read` 출력으로 확인(2026-12-14), 파일 없음 |
 | 1b. 끄거나 종료하면 원래 값으로 복원 | 정상 종료(SIGTERM) 뒤 tilesize가 원래 값 64로 돌아오고, 재실행 뒤 다시 16 | ✅ | 화면과 `defaults read` 출력으로 확인(2026-12-14), 파일 없음 |
 | 1c. 설정 화면 "독 복원" 버튼 | 버튼을 누르는 입력을 하지 않음. 판단 로직은 단위 테스트(`DockAutohideTests`)만 확인 | 확인하지 못함 — 입력 장치를 쓰지 않음 | `Packages/TaskbarCore/Tests/TaskbarCoreTests` |
 | 2a. 모니터마다 아래쪽에 작업표시줄 하나 | `CGWindowListCopyWindowInfo`로 Taskbar 패널을 읽음: 화면 3개에 48pt 패널 3개, 로그 "panels synced: created 3" | ✅ | `.superpowers/sdd/2026-12-09-taskbar/evidence/task-17/launch-log.txt`, `.superpowers/sdd/2026-12-09-taskbar/evidence/task-6/01-default-d1.png` |
