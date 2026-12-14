@@ -27,6 +27,8 @@ final class DockBadgeReader {
         var dock: pid_t?
         /// Dock이 준 URL별로 표준화한 URL입니다. 마지막 읽기에 있던 항목만 둡니다.
         var urls: [URL: URL] = [:]
+        /// 직전 판독에서 Dock 항목이 놓인 줄의 좌표입니다. Dock이 움직이는 중인지 가릅니다.
+        var dockRest: CGFloat?
     }
 
     /// 읽은 상태가 이전과 다를 때만 `onChange`를 부릅니다.
@@ -91,7 +93,7 @@ final class DockBadgeReader {
             frames[url] = read.rect("AXFrame")
         }
         cache.urls = urls
-        state.bouncing = DockBounce.bouncing(frames)
+        (state.bouncing, cache.dockRest) = DockBounce.settledBouncing(frames, previousRest: cache.dockRest)
         return state
     }
 

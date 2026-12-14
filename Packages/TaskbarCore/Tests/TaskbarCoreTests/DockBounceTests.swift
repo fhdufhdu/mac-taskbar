@@ -34,4 +34,34 @@ import Testing
     @Test func tooFewItemsIsEmpty() {
         #expect(DockBounce.bouncing(row([1122, 1085])).isEmpty)
     }
+
+    @Test func settledDockReportsBounce() {
+        let result = DockBounce.settledBouncing(row([1122, 1085.1, 1122, 1122]), previousRest: 1122)
+        #expect(result.bouncing == [1])
+        #expect(result.rest == 1122)
+    }
+
+    @Test func movingDockReportsNothing() {
+        // 숨어 있던 독이 올라오는 중에는 아이콘이 순서대로 따라 올라와 높이가 갈립니다.
+        let result = DockBounce.settledBouncing(row([1105, 1105, 1103, 1103, 1103]), previousRest: 1122)
+        #expect(result.bouncing.isEmpty)
+        #expect(result.rest == 1103)
+    }
+
+    @Test func firstReadingReportsNothing() {
+        let result = DockBounce.settledBouncing(row([1122, 1085.1, 1122, 1122]), previousRest: nil)
+        #expect(result.bouncing.isEmpty)
+        #expect(result.rest == 1122)
+    }
+
+    @Test func subpointRestJitterCountsAsSettled() {
+        let result = DockBounce.settledBouncing(row([1122, 1085.1, 1122, 1122]), previousRest: 1121)
+        #expect(result.bouncing == [1])
+    }
+
+    @Test func tooFewItemsHasNoRest() {
+        let result = DockBounce.settledBouncing(row([1122, 1085]), previousRest: 1122)
+        #expect(result.bouncing.isEmpty)
+        #expect(result.rest == nil)
+    }
 }
