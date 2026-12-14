@@ -1,6 +1,6 @@
 import CoreGraphics
 
-/// 작업표시줄이 떠 있는 화면입니다. `visibleFrame`은 시스템이 알려 준 사용 가능 영역이고, `thickness`는 화면 아래 끝에서 쌓은 막대 높이입니다.
+/// 작업표시줄이 떠 있는 화면입니다. `visibleFrame`은 시스템이 알려 준 사용 가능 영역이고, `thickness`는 화면 아래 끝에서 잰 막대 높이입니다.
 public struct ReservedScreen: Equatable, Sendable {
     public let id: UInt32
     public let frame: CGRect
@@ -12,6 +12,11 @@ public struct ReservedScreen: Equatable, Sendable {
         self.frame = frame
         self.visibleFrame = visibleFrame
         self.thickness = thickness
+    }
+
+    /// 창의 아래 변이 놓일 높이입니다. 막대와 시스템이 비워 둔 영역(독) 가운데 더 높은 쪽입니다.
+    var bottomBoundary: Double {
+        max(visibleFrame.minY, frame.minY + thickness)
     }
 }
 
@@ -26,22 +31,23 @@ public enum WindowAvoidance {
             && window.maxY <= visibleFrame.maxY + tolerance
     }
 
-    /// 창이 아래 가장자리에 붙어 있으면 아래 변을 `screen.thickness`만큼 올린 프레임이다. 붙어 있지 않으면 nil이다.
+    /// 창이 아래 가장자리에 붙어 있으면 아래 변을 `screen.bottomBoundary`까지 올린 프레임이다. 붙어 있지 않거나 올릴 필요가 없으면 nil이다.
     public static func adjustedFrame(window: CGRect, screen: ReservedScreen, tolerance: Double) -> CGRect? {
-        guard isSnappedToBottom(window: window, visibleFrame: screen.visibleFrame, tolerance: tolerance) else { return nil }
-        return CGRect(x: window.minX, y: window.minY + screen.thickness,
-                      width: window.width, height: window.height - screen.thickness)
+        guard isSnappedToBottom(window: window, visibleFrame: screen.visibleFrame, tolerance: tolerance),
+              screen.bottomBoundary > screen.visibleFrame.minY else { return nil }
+        let lift = screen.bottomBoundary - screen.visibleFrame.minY
+        return CGRect(x: window.minX, y: window.minY + lift, width: window.width, height: window.height - lift)
     }
 }
 
 extension WindowAvoidance {
-    /// `reconciledFrame`의 결과다. `frame`이 nil이면 창을 건드리지 않고, `fittedToCurrent`는 `frame`이 현재 막대 높이에 맞춘 프레임이면 true다.
+    /// `reconciledFrame`의 결과다. `frame`이 nil이면 창을 건드리지 않고, `fittedToCurrent`는 창이 현재 막대 높이에 맞춰졌으면 true다.
     public struct Reconciliation: Sendable, Equatable {
         public let frame: CGRect?
         public let fittedToCurrent: Bool
     }
 
-    /// 창의 아래 변이 `previous`가 잡아 둔 경계(`previous.visibleFrame`의 아래 변에서 `thickness`만큼 위)에 `tolerance` 안에서 놓여 있으면,
+    /// 창의 아래 변이 `previous`가 잡아 둔 경계(`previous.bottomBoundary`)에 `tolerance` 안에서 놓여 있으면,
     /// 그 변을 화면의 지금 사용 가능한 아래 변(`liveVisibleFrame`)까지 내린 프레임이다. 아니면 nil이다.
     public static func releasedFrame(
         window: CGRect, previous: ReservedScreen, liveVisibleFrame: CGRect, tolerance: Double
@@ -49,7 +55,7 @@ extension WindowAvoidance {
         let visible = previous.visibleFrame
         guard window.minX >= visible.minX - tolerance, window.maxX <= visible.maxX + tolerance,
               window.minY >= visible.minY - tolerance, window.maxY <= visible.maxY + tolerance,
-              abs(window.minY - (visible.minY + previous.thickness)) <= tolerance,
+              abs(window.minY - previous.bottomBoundary) <= tolerance,
               window.maxY > liveVisibleFrame.minY
         else { return nil }
         return CGRect(x: window.minX, y: liveVisibleFrame.minY,
@@ -68,7 +74,7 @@ extension WindowAvoidance {
             base = released
         }
         if let current, let fitted = adjustedFrame(window: base, screen: current, tolerance: tolerance) {
-            return Reconciliation(frame: fitted, fittedToCurrent: true)
+            return Reconciliation(frame: fitted == window ? nil : fitted, fittedToCurrent: true)
         }
         return Reconciliation(frame: base == window ? nil : base, fittedToCurrent: false)
     }

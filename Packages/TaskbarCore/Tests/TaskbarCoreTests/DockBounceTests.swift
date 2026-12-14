@@ -35,33 +35,28 @@ import Testing
         #expect(DockBounce.bouncing(row([1122, 1085])).isEmpty)
     }
 
-    @Test func settledDockReportsBounce() {
-        let result = DockBounce.settledBouncing(row([1122, 1085.1, 1122, 1122]), previousRest: 1122)
-        #expect(result.bouncing == [1])
-        #expect(result.rest == 1122)
+    /// 판독을 차례로 넣어 얻은 결과입니다.
+    private func track(_ readings: [[CGFloat]]) -> [Set<Int>] {
+        var tracker = DockBounceTracker<Int>()
+        return readings.map { tracker.update(row($0)) }
     }
 
-    @Test func movingDockReportsNothing() {
-        // 숨어 있던 독이 올라오는 중에는 아이콘이 순서대로 따라 올라와 높이가 갈립니다.
-        let result = DockBounce.settledBouncing(row([1105, 1105, 1103, 1103, 1103]), previousRest: 1122)
-        #expect(result.bouncing.isEmpty)
-        #expect(result.rest == 1103)
+    private let still: [CGFloat] = [1122, 1122, 1122, 1122, 1122]
+    private let shown: [CGFloat] = [1082, 1082, 1082, 1082, 1082]
+
+    @Test func bounceIsReportedOnceDockIsKnownToBeStill() {
+        #expect(track([still, [1122, 1085.1, 1122, 1122, 1122], still, still]) == [[], [], [1], []])
     }
 
-    @Test func firstReadingReportsNothing() {
-        let result = DockBounce.settledBouncing(row([1122, 1085.1, 1122, 1122]), previousRest: nil)
-        #expect(result.bouncing.isEmpty)
-        #expect(result.rest == 1122)
+    @Test func slidingDockReportsNothing() {
+        #expect(track([still, [1105, 1105, 1103, 1103, 1103], shown, shown]) == [[], [], [], []])
     }
 
-    @Test func subpointRestJitterCountsAsSettled() {
-        let result = DockBounce.settledBouncing(row([1122, 1085.1, 1122, 1122]), previousRest: 1121)
-        #expect(result.bouncing == [1])
+    @Test func slideStartingMidReadingReportsNothing() {
+        #expect(track([still, [1122, 1122, 1122, 1119, 1119], shown, shown]) == [[], [], [], []])
     }
 
-    @Test func tooFewItemsHasNoRest() {
-        let result = DockBounce.settledBouncing(row([1122, 1085]), previousRest: 1122)
-        #expect(result.bouncing.isEmpty)
-        #expect(result.rest == nil)
+    @Test func missingDockResetsTracking() {
+        #expect(track([still, [1122, 1085, 1122, 1122, 1122], [1122], still, still]) == [[], [], [], [], []])
     }
 }

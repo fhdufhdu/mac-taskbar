@@ -91,3 +91,29 @@ private let live = CGRect(x: 0, y: 0, width: 1440, height: 875)
         window: fitted, previous: screen(), current: nil, liveVisibleFrame: liveWithDock, tolerance: 8)
     #expect(result.frame == CGRect(x: 0, y: 40, width: 1440, height: 835))
 }
+
+private func screenWithDock(thickness: Double = 48) -> ReservedScreen {
+    ReservedScreen(
+        id: 2, frame: CGRect(x: 0, y: 0, width: 1440, height: 900),
+        visibleFrame: CGRect(x: 0, y: 36, width: 1440, height: 839), thickness: thickness)
+}
+
+@Test func dockBehindTaskbarIsNotAddedToThickness() {
+    let window = CGRect(x: 0, y: 36, width: 1440, height: 839)
+    #expect(WindowAvoidance.adjustedFrame(window: window, screen: screenWithDock(), tolerance: 8)
+        == CGRect(x: 0, y: 48, width: 1440, height: 827))
+}
+
+@Test func dockTallerThanTaskbarNeedsNoLift() {
+    let window = CGRect(x: 0, y: 36, width: 1440, height: 839)
+    #expect(WindowAvoidance.adjustedFrame(window: window, screen: screenWithDock(thickness: 32), tolerance: 8) == nil)
+}
+
+@Test func dockArrivingBehindTaskbarLeavesFittedWindowAlone() {
+    let fitted = CGRect(x: 0, y: 48, width: 1440, height: 827)
+    let result = WindowAvoidance.reconciledFrame(
+        window: fitted, previous: screen(), current: screenWithDock(),
+        liveVisibleFrame: screenWithDock().visibleFrame, tolerance: 8)
+    #expect(result.frame == nil)
+    #expect(result.fittedToCurrent)
+}
