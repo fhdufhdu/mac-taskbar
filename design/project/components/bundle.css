@@ -68,28 +68,28 @@
   text-overflow: ellipsis;
   min-width: 0;
 }
-.tb-btn:hover, .tb-btn.is-hover { background: var(--button-hover); }
-.tb-btn.is-active { background: var(--button-active); border-color: var(--button-stroke); }
-.tb-btn.is-active:hover, .tb-btn.is-active.is-hover { background: var(--button-active-hover); }
-.tb-btn:active, .tb-btn.is-pressed { background: var(--button-pressed); }
+/* 카드는 1px 테두리와 그 안쪽 채움입니다. 채움을 padding-box로 잘라 테두리가 막대 배경 위에 놓입니다. */
+.tb-btn { background-clip: padding-box; }
+.tb-btn:is(:hover, :active, .is-hover, .is-active, .is-pressed) { --card: var(--button-hover); --card-stroke: var(--button-stroke); --card-stroke-bottom: var(--button-stroke-bottom); background-color: var(--card); border-color: var(--card-stroke) var(--card-stroke) var(--card-stroke-bottom); }
+.tb-btn.is-active { --card: var(--button-active); }
+.tb-btn.is-active:is(:hover, .is-hover) { --card: var(--button-active-hover); }
+.tb-btn:is(:active, .is-pressed) { --card: var(--button-pressed); }
 .tb-btn:active .tb-icon, .tb-btn.is-pressed .tb-icon { scale: 0.9; }
 /* 창이 둘 이상인 버튼. 채움이 있을 때만 카드 두 장으로 나누고, 버튼 크기와 내용 자리는 그대로 둡니다. */
 .tb-btn.is-stacked { isolation: isolate; }
-.tb-btn.is-stacked:is(:hover, :active, .is-hover, .is-active, .is-pressed) { --card: var(--button-hover); background: none; border-color: transparent; }
-.tb-btn.is-stacked.is-active { --card: var(--button-active); --card-stroke: var(--button-stroke); }
-.tb-btn.is-stacked.is-active:is(:hover, .is-hover) { --card: var(--button-active-hover); }
-.tb-btn.is-stacked:is(:active, .is-pressed) { --card: var(--button-pressed); }
-.tb-btn.is-stacked::before, .tb-btn.is-stacked::after {
+.tb-btn.is-stacked:is(:hover, :active, .is-hover, .is-active, .is-pressed) { background-color: transparent; border-color: transparent; }
+.tb-btn.is-stacked:is(:hover, :active, .is-hover, .is-active, .is-pressed)::before, .tb-btn.is-stacked:is(:hover, :active, .is-hover, .is-active, .is-pressed)::after {
   content: "";
   position: absolute;
   z-index: -1;
   box-sizing: border-box;
-  background: var(--card, none);
-  border: 1px solid var(--card-stroke, transparent);
+  background: var(--card) padding-box;
+  border: 1px solid var(--card-stroke);
+  border-bottom-color: var(--card-stroke-bottom);
 }
-.tb-btn.is-stacked::before { inset: -1px calc(var(--button-stack-peek) + var(--button-stack-gap) - 1px) -1px -1px; border-radius: var(--radius-sm); }
-.tb-btn.is-stacked::after {
-  inset: calc(var(--button-stack-gap) - 1px) -1px calc(var(--button-stack-gap) - 1px) auto;
+.tb-btn.is-stacked:is(:hover, :active, .is-hover, .is-active, .is-pressed)::before { inset: -1px calc(var(--button-stack-peek) + var(--button-stack-gap) - 1px) -1px -1px; border-radius: var(--radius-sm); }
+.tb-btn.is-stacked:is(:hover, :active, .is-hover, .is-active, .is-pressed)::after {
+  inset: -1px -1px -1px auto;
   width: var(--button-stack-peek);
   border-left: 0;
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
@@ -264,16 +264,16 @@
 }
 
 /* DragReorder */
-.tb-btn.is-dragging { background: var(--button-hover); box-shadow: var(--shadow-tooltip); translate: 0 -4px; }
+.tb-btn.is-dragging { background-color: var(--button-hover); box-shadow: var(--shadow-tooltip); translate: 0 -4px; }
 .tb-slot { width: var(--button-min-width); height: var(--button-height); flex: none; }
-.tb-btn.is-drop-target { background: var(--accent-subtle); border-color: var(--accent); }
+.tb-btn.is-drop-target { background-color: var(--accent-subtle); border-color: var(--accent); }
 
 @media (prefers-reduced-transparency: reduce) {
   .tb-bar { background: var(--taskbar-bg-solid); backdrop-filter: none; -webkit-backdrop-filter: none; }
   .tb-flyout { background: var(--flyout-bg-solid); backdrop-filter: none; -webkit-backdrop-filter: none; }
 }
 @media (prefers-contrast: more) {
-  .tb-btn.is-stacked:is(:hover, :active, .is-hover, .is-active, .is-pressed) { --card-stroke: var(--text-secondary); }
+  .tb-btn:is(:hover, :active, .is-hover, .is-active, .is-pressed) { --card-stroke: var(--text-secondary); --card-stroke-bottom: var(--text-secondary); }
 }
 @media (prefers-reduced-motion: reduce) {
   .tb-btn, .tb-icon, .tb-ind { transition-property: background-color, opacity; }

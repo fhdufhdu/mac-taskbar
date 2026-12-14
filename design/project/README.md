@@ -44,7 +44,7 @@ Taskbar는 macOS 독의 기능을 윈도우 11 작업표시줄 모양으로 얇�
 - **작업표시줄**: `taskbar-bg` 틴트 + `acrylic-blur` 흐림. macOS에서는 `NSVisualEffectView`(material `.hudWindow` 또는 `.underWindowBackground`, blending `.behindWindow`) 위에 `taskbar-bg`를 겹칩니다. 위쪽에 `taskbar-stroke` 1pt 선을 긋습니다.
 - **플라이아웃**: `flyout-bg` 틴트 + 흐림, `flyout-stroke` 1pt 테두리, `radius-md`, `shadow-flyout`.
 - **투명도 줄이기**: 시스템 설정의 "투명도 줄이기"가 켜지면 흐림을 끄고 `taskbar-bg-solid`, `flyout-bg-solid`를 씁니다.
-- **대비 증가**: "대비 증가"가 켜지면 `taskbar-stroke`, `flyout-stroke`, `button-stroke`를 `text-secondary`로 바꿉니다.
+- **대비 증가**: "대비 증가"가 켜지면 `taskbar-stroke`, `flyout-stroke`, `button-stroke`, `button-stroke-bottom`을 `text-secondary`로 바꿉니다.
 
 ## 상태 표현
 
@@ -54,13 +54,14 @@ Taskbar는 macOS 독의 기능을 윈도우 11 작업표시줄 모양으로 얇�
 | --- | --- | --- |
 | 고정됨, 실행 안 함 | 채움 없음 | 없음 |
 | 실행 중 | 채움 없음 | 6pt `indicator-rest` |
-| 맨 앞 | `button-active` + `button-stroke` | 16pt `accent` |
+| 맨 앞 | `button-active` | 16pt `accent` |
 | 포인터 올림 | `button-hover` (맨 앞이면 `button-active-hover`) | 그대로 |
 | 누름 | `button-pressed`, 아이콘 0.9배 | 그대로 |
 | 창이 둘 이상 | 채움이 있을 때만 카드 두 장이 겹친 모양 | 그대로 |
 | 최소화된 창만 있음 | 채움 없음 | 6pt `indicator-rest` |
 | 키보드 포커스 | 포커스 링 | 그대로 |
 
+- **버튼 테두리**: 채움이 있는 상태에는 모두 채움 바깥에 1pt 테두리를 두릅니다. 아래쪽은 `button-stroke-bottom`, 나머지는 `button-stroke`입니다.
 - **포커스 링**: 바깥 2pt `focus-outer`, 안쪽 1pt `focus-inner`. 버튼 바깥에 그리고 모서리는 버튼보다 2pt 크게 둥글립니다. 두 색 중 하나는 어떤 배경에서도 3:1 이상입니다.
 - **배지**: 아이콘 오른쪽 위에 `badge-bg` 원(최소 16pt), 숫자는 `badge` 글자 스타일. 배경과 떨어져 보이도록 `taskbar-bg-solid` 2pt 테두리를 두릅니다. 숫자가 없는 배지는 8pt 점으로 그립니다.
 - 표시 막대는 색과 길이 둘 다 다르게 해서 색을 구분하지 못해도 맨 앞 앱을 알 수 있게 합니다.

@@ -107,13 +107,9 @@ struct TaskbarButtonView: View {
     }
 
     private var background: some View {
-        let isStacked = item.cardCount(hasBackground: isPressed || item.isFrontmost || showsHover) == 2
-        // 대비 증가가 켜져 있으면 맨 앞이 아니어도 겹친 카드에 테두리를 둘러 두 장을 구분합니다.
-        let hasStroke = item.isFrontmost || (isStacked && Theme.increaseContrast)
-        return ButtonCardsView(
-            isStacked: isStacked, fill: fillColor,
-            stroke: hasStroke ? Theme.swiftUIStroke(DesignTokens.buttonStroke) : nil,
-            needsAttention: item.needsAttention)
+        ButtonCardsView(
+            count: item.cardCount(hasBackground: isPressed || item.isFrontmost || showsHover),
+            fill: fillColor, needsAttention: item.needsAttention)
         .animation(motion(DesignTokens.Motion.fast), value: fillColor)
     }
 

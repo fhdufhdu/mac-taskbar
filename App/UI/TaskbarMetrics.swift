@@ -16,6 +16,10 @@ enum TaskbarMetrics {
     /// 구분선. 작은 단추 모드에서도 같은 크기입니다.
     static let dividerHeight: CGFloat = 24
 
+    /// 버튼 배경 카드의 테두리 두께와, 테두리 안쪽 채움의 모서리 반지름입니다.
+    static let cardStrokeWidth: CGFloat = 1
+    static let cardFillRadius = DesignTokens.radiusSm - cardStrokeWidth
+
     /// 실행 표시 막대와 버튼 아래 가장자리 사이 거리입니다. 0이면 막대가 선택 상자 맨 아래에 붙습니다.
     /// 주의 표시 깜빡임 한 주기입니다. Windows 11 작업표시줄에서 잰 값으로, 빨강으로 바뀌기(0.2초), 빨강 유지(0.85초),
     /// 투명으로 바뀌기(0.4초), 투명 유지(0.25초) 순서입니다.

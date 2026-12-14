@@ -19,18 +19,17 @@ struct TrashButtonView: View {
     private var showsHover: Bool { isHovering || FlyoutController.shared.menuOwner == ScreenModel.trashOwner }
 
     private var backgroundColor: Color {
-        if isDropTargeted { return Theme.swiftUIColor(DesignTokens.accentSubtle) }
-        return showsHover ? Theme.swiftUIColor(DesignTokens.buttonHover) : .clear
+        showsHover ? Theme.swiftUIColor(DesignTokens.buttonHover) : .clear
     }
 
     var body: some View {
         let _ = store.accessibilityRevision
         ZStack {
-            RoundedRectangle(cornerRadius: DesignTokens.radiusSm)
-                .fill(backgroundColor)
+            ButtonCardsView(count: showsHover && !isDropTargeted ? 1 : 0, fill: isDropTargeted ? .clear : backgroundColor)
                 .animation(Theme.reduceMotion ? nil : .easeOut(duration: DesignTokens.Motion.fast), value: showsHover)
             if isDropTargeted {
                 RoundedRectangle(cornerRadius: DesignTokens.radiusSm)
+                    .fill(Theme.swiftUIColor(DesignTokens.accentSubtle))
                     .strokeBorder(Theme.swiftUIColor(DesignTokens.accent), lineWidth: 1)
             }
             let iconSize = sizeClass == .compact ? DesignTokens.iconSizeCompact : DesignTokens.iconSize

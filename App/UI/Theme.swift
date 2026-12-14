@@ -3,7 +3,7 @@ import SwiftUI
 import TaskbarCore
 
 /// 디자인 토큰을 AppKit·SwiftUI 색으로 바꾸고 접근성 표시 설정을 읽는 진입점.
-/// 대비 증가가 켜지면 `taskbarStroke`, `flyoutStroke`, `buttonStroke`는 `textSecondary` 색을 돌려줍니다.
+/// 대비 증가가 켜지면 `taskbarStroke`, `flyoutStroke`, `buttonStroke`, `buttonStrokeBottom`은 `textSecondary` 색을 돌려줍니다.
 /// 이 규칙은 `stroke(_:)`에만 있으므로 테두리를 그리는 곳은 `stroke(_:)`를 씁니다.
 @MainActor
 enum Theme {

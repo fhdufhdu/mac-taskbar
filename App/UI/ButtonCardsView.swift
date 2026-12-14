@@ -1,38 +1,55 @@
 import SwiftUI
 import TaskbarCore
 
-/// 앱 버튼의 배경 카드입니다. 두 장이면 앞 카드가 오른쪽에서 조금 줄고, 그 자리에 뒤 카드의 오른쪽 가장자리가 보입니다.
+/// 작업표시줄 버튼의 배경 카드입니다. 카드는 1pt 테두리와 그 안쪽 채움으로 이루어지고, 둘은 겹치지 않아 테두리가 막대 배경 위에 놓입니다.
+/// 두 장이면 앞 카드가 오른쪽에서 조금 줄고, 그 자리에 뒤 카드의 오른쪽 가장자리가 보입니다.
 /// 카드 수와 상관없이 전체 크기는 버튼 크기와 같습니다.
 struct ButtonCardsView: View {
-    let isStacked: Bool
+    /// 배경이 없으면 0, 한 장이면 1, 겹친 두 장이면 2입니다.
+    let count: Int
     let fill: Color
-    /// nil이면 테두리를 그리지 않습니다.
-    let stroke: Color?
-    let needsAttention: Bool
+    var needsAttention = false
 
     private static let inset = DesignTokens.buttonStackPeek + DesignTokens.buttonStackGap
 
     var body: some View {
         ZStack {
-            if isStacked {
+            if count == 2 {
                 card
-                    .padding(.vertical, DesignTokens.buttonStackGap)
                     .mask { BackCardRegion(frontInset: Self.inset, gap: DesignTokens.buttonStackGap).fill(style: FillStyle(eoFill: true)) }
             }
             ZStack {
                 card
-                if needsAttention { AttentionFillView(flashes: !Theme.reduceMotion) }
+                if needsAttention {
+                    AttentionFillView(flashes: !Theme.reduceMotion).padding(TaskbarMetrics.cardStrokeWidth)
+                }
             }
-            .padding(.trailing, isStacked ? Self.inset : 0)
+            .padding(.trailing, count == 2 ? Self.inset : 0)
         }
     }
 
     private var card: some View {
-        RoundedRectangle(cornerRadius: DesignTokens.radiusSm)
-            .fill(fill)
-            .overlay {
-                if let stroke { RoundedRectangle(cornerRadius: DesignTokens.radiusSm).strokeBorder(stroke, lineWidth: 1) }
-            }
+        ZStack {
+            RoundedRectangle(cornerRadius: TaskbarMetrics.cardFillRadius).fill(fill).padding(TaskbarMetrics.cardStrokeWidth)
+            RoundedRectangle(cornerRadius: DesignTokens.radiusSm)
+                .strokeBorder(Theme.swiftUIStroke(DesignTokens.buttonStroke), lineWidth: TaskbarMetrics.cardStrokeWidth)
+                .mask { EdgeBand(isBottom: false) }
+                .opacity(count == 0 ? 0 : 1)
+            RoundedRectangle(cornerRadius: DesignTokens.radiusSm)
+                .strokeBorder(Theme.swiftUIStroke(DesignTokens.buttonStrokeBottom), lineWidth: TaskbarMetrics.cardStrokeWidth)
+                .mask { EdgeBand(isBottom: true) }
+                .opacity(count == 0 ? 0 : 1)
+        }
+    }
+}
+
+/// 카드 테두리를 아래 변과 나머지로 나눕니다. 아래 변은 더 짙은 색으로 그립니다.
+private struct EdgeBand: Shape {
+    let isBottom: Bool
+
+    func path(in rect: CGRect) -> Path {
+        let (bottom, rest) = rect.divided(atDistance: TaskbarMetrics.cardStrokeWidth, from: .maxYEdge)
+        return Path(isBottom ? bottom : rest)
     }
 }
 

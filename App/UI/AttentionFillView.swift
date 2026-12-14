@@ -25,7 +25,7 @@ struct AttentionFillView: NSViewRepresentable {
         init() {
             super.init(frame: .zero)
             wantsLayer = true
-            layer?.cornerRadius = DesignTokens.radiusSm
+            layer?.cornerRadius = TaskbarMetrics.cardFillRadius
             layer?.cornerCurve = .continuous
         }
 

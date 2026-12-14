@@ -38,17 +38,20 @@ public enum DesignTokens {
         light: RGBA(r: 255 / 255, g: 255 / 255, b: 255 / 255, a: 0.7),
         dark: RGBA(r: 255 / 255, g: 255 / 255, b: 255 / 255, a: 0.0588))
     public static let buttonActive = ThemedColor(
-        light: RGBA(r: 255 / 255, g: 255 / 255, b: 255 / 255, a: 0.7),
+        light: RGBA(r: 255 / 255, g: 255 / 255, b: 255 / 255, a: 0.5),
         dark: RGBA(r: 255 / 255, g: 255 / 255, b: 255 / 255, a: 0.0588))
     public static let buttonActiveHover = ThemedColor(
-        light: RGBA(r: 255 / 255, g: 255 / 255, b: 255 / 255, a: 0.95),
+        light: RGBA(r: 255 / 255, g: 255 / 255, b: 255 / 255, a: 0.7),
         dark: RGBA(r: 255 / 255, g: 255 / 255, b: 255 / 255, a: 0.1))
     public static let buttonPressed = ThemedColor(
         light: RGBA(r: 249 / 255, g: 249 / 255, b: 249 / 255, a: 0.302),
         dark: RGBA(r: 255 / 255, g: 255 / 255, b: 255 / 255, a: 0.0314))
     public static let buttonStroke = ThemedColor(
-        light: RGBA(r: 0 / 255, g: 0 / 255, b: 0 / 255, a: 0.0588),
-        dark: RGBA(r: 255 / 255, g: 255 / 255, b: 255 / 255, a: 0.0706))
+        light: RGBA(r: 0 / 255, g: 0 / 255, b: 0 / 255, a: 0.03),
+        dark: RGBA(r: 0 / 255, g: 0 / 255, b: 0 / 255, a: 0.2))
+    public static let buttonStrokeBottom = ThemedColor(
+        light: RGBA(r: 0 / 255, g: 0 / 255, b: 0 / 255, a: 0.1),
+        dark: RGBA(r: 0 / 255, g: 0 / 255, b: 0 / 255, a: 0.4))
     public static let indicatorRest = ThemedColor(
         light: RGBA(r: 122 / 255, g: 122 / 255, b: 122 / 255, a: 1),
         dark: RGBA(r: 158 / 255, g: 158 / 255, b: 158 / 255, a: 1))
@@ -129,6 +132,7 @@ public enum DesignTokens {
         "buttonActiveHover": buttonActiveHover,
         "buttonPressed": buttonPressed,
         "buttonStroke": buttonStroke,
+        "buttonStrokeBottom": buttonStrokeBottom,
         "indicatorRest": indicatorRest,
         "accent": accent,
         "accentSubtle": accentSubtle,
