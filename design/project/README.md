@@ -24,7 +24,7 @@ Taskbar는 macOS 독의 기능을 윈도우 11 작업표시줄 모양으로 얇�
 
 | 요소 | 값 | 토큰 |
 | --- | --- | --- |
-| 작업표시줄 높이 | 32pt | `taskbar-height-compact` |
+| 작업표시줄 높이 | 36pt | `taskbar-height-compact` |
 | 버튼 높이 | 28pt | `button-height-compact` |
 | 버튼 너비 | 아이콘만 32pt | `button-min-width-compact` |
 | 버튼 좌우 여백 | 8pt | `button-padding-x-compact` |

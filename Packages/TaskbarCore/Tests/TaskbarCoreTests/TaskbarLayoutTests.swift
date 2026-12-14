@@ -68,7 +68,7 @@ private let wideBar: CGFloat = 1208
         input(labels: [60], settings: TaskbarSettings(smallButtons: .always)))
     #expect(result.trashFrame.width == 26)
     #expect(result.trashFrame.height == 28)
-    #expect(result.trashFrame.minY == 2)
+    #expect(result.trashFrame.minY == 4)
 }
 
 @Test func labelHiddenSetting() {
@@ -93,8 +93,8 @@ private let wideBar: CGFloat = 1208
     let result = TaskbarLayout.layout(
         input(labels: [nil, 60], settings: TaskbarSettings(smallButtons: .always)))
     #expect(result.sizeClass == .compact)
-    #expect(result.barHeight == 32)
-    #expect(result.buttonFrames[0] == CGRect(x: 12, y: 2, width: 26, height: 28))
+    #expect(result.barHeight == 36)
+    #expect(result.buttonFrames[0] == CGRect(x: 12, y: 4, width: 26, height: 28))
     // 너비 = 8*2 + 16 + 8 + 60 = 100
     #expect(result.buttonFrames[1].width == 100)
 }
@@ -106,7 +106,7 @@ private let wideBar: CGFloat = 1208
         input(labels: Array(repeating: 60, count: 12), settings: TaskbarSettings(smallButtons: .whenFull)))
     #expect(result.sizeClass == .compact)
     #expect(result.labelMode == .truncated)
-    #expect(result.barHeight == 32)
+    #expect(result.barHeight == 36)
 }
 
 @Test func whenFullStaysRegularWhenFits() {
@@ -256,7 +256,7 @@ private let wideBar: CGFloat = 1208
     #expect(result.buttonFrames.map(\.minX) == [12, 47, 77])
     #expect(result.pinDividerX == 42)
     #expect(result.dividerX == 107)
-    #expect(result.trashFrame == CGRect(x: 112, y: 2, width: 26, height: 28))
+    #expect(result.trashFrame == CGRect(x: 112, y: 4, width: 26, height: 28))
 }
 
 @Test func whenFullCountsPinDividerAtBoundary() {

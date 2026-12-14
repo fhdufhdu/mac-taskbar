@@ -33,7 +33,7 @@ Taskbar 최종 빌드(BASE 96767b2)를 `docs/intent.md`의 완료 기준과 구�
 | 6e. 호버 Q·W 판단·창 닫기·종료 | 훅으로 호버 핸들러와 dispatch를 호출, 글자 변환 로그, `HoverKeysTests` | ✅ | `.superpowers/sdd/2026-12-09-taskbar/evidence/task-16B/hover-key-tap.log`, `.superpowers/sdd/2026-12-09-taskbar/evidence/task-16B/hook-run2.log` |
 | 6f. 실제 Q·W 키 입력(이벤트 탭이 키를 삼키고 호버를 벗어나면 풀림) | 키 입력을 하지 않음 | 확인하지 못함 — 입력 장치를 쓰지 않음 | `task-16B-report.md` |
 | 7a. 최대화·아래쪽 타일 창이 막대와 겹치면 줄임, 전체 화면은 건드리지 않음 | System Events로 TextEdit 창 프레임을 바꿔 결과 읽음 | ✅ | `.superpowers/sdd/2026-12-09-taskbar/evidence/task-8/fill.log`, `.superpowers/sdd/2026-12-09-taskbar/evidence/task-8/fullscreen.log` |
-| 7b. 실행 중 막대 높이 48→32 전환과 해상도 변경 때 다시 계산 | 단위 테스트(`reconcileGrowsBackWhenThinner`)만. 실제 해상도 변경은 하지 않음 | 확인하지 못함 — 시스템 설정 변경 금지 | `.superpowers/sdd/2026-12-09-taskbar/evidence/task-8/` 보고서 |
+| 7b. 실행 중 막대 높이 48→36 전환과 해상도 변경 때 다시 계산 | 단위 테스트(`reconcileGrowsBackWhenThinner`)만. 실제 해상도 변경은 하지 않음 | 확인하지 못함 — 시스템 설정 변경 금지 | `.superpowers/sdd/2026-12-09-taskbar/evidence/task-8/` 보고서 |
 | 8a. 창 썸네일 미리보기(화면 기록 허용) | 훅으로 호버 핸들러 호출, 썸네일 스크린샷 | ✅ | `.superpowers/sdd/2026-12-09-taskbar/evidence/task-16A/center-single-preview.png` |
 | 8b. 권한 없을 때 창 제목 목록만(안내 문구 없음) | 목록 분기를 강제해 스크린샷 | ✅ | `.superpowers/sdd/2026-12-09-taskbar/evidence/task-16A/list-no-hint.png` |
 | 8c. 표시 지연·닫힘 지연 설정(기본 500·300ms, 0~2000) | 설정 값을 바꿔 실행한 로그와 `TaskbarSettingsTests` | ✅ | `.superpowers/sdd/2026-12-09-taskbar/evidence/task-16A/run2.log`, `.superpowers/sdd/2026-12-09-taskbar/evidence/task-16C/closedelay-log.txt` |

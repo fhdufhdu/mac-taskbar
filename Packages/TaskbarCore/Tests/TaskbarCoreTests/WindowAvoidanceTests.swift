@@ -19,7 +19,7 @@ private let live = CGRect(x: 0, y: 0, width: 1440, height: 875)
 
 @Test func compactThickness() {
     let window = CGRect(x: 0, y: 0, width: 1440, height: 875)
-    #expect(WindowAvoidance.adjustedFrame(window: window, screen: screen(thickness: 32), tolerance: 8)?.minY == 32)
+    #expect(WindowAvoidance.adjustedFrame(window: window, screen: screen(thickness: 36), tolerance: 8)?.minY == 36)
 }
 
 @Test func notSnappedUntouched() {
@@ -46,9 +46,9 @@ private let live = CGRect(x: 0, y: 0, width: 1440, height: 875)
 @Test func reconcileGrowsBackWhenThinner() {
     let fitted = CGRect(x: 0, y: 48, width: 1440, height: 827)
     let result = WindowAvoidance.reconciledFrame(
-        window: fitted, previous: screen(thickness: 48), current: screen(thickness: 32),
+        window: fitted, previous: screen(thickness: 48), current: screen(thickness: 36),
         liveVisibleFrame: live, tolerance: 8)
-    #expect(result.frame == CGRect(x: 0, y: 32, width: 1440, height: 843))
+    #expect(result.frame == CGRect(x: 0, y: 36, width: 1440, height: 839))
     #expect(result.fittedToCurrent)
 }
 
@@ -63,7 +63,7 @@ private let live = CGRect(x: 0, y: 0, width: 1440, height: 875)
 @Test func windowAwayFromOldBoundaryStaysUnchanged() {
     let moved = CGRect(x: 200, y: 300, width: 800, height: 500)
     let result = WindowAvoidance.reconciledFrame(
-        window: moved, previous: screen(thickness: 48), current: screen(thickness: 32),
+        window: moved, previous: screen(thickness: 48), current: screen(thickness: 36),
         liveVisibleFrame: live, tolerance: 8)
     #expect(result.frame == nil)
     #expect(!result.fittedToCurrent)

@@ -188,7 +188,7 @@ public enum DesignTokens {
     public static let menuMinWidth: CGFloat = 280
     public static let closeSize: CGFloat = 24
     public static let badgeSize: CGFloat = 16
-    public static let taskbarHeightCompact: CGFloat = 32
+    public static let taskbarHeightCompact: CGFloat = 36
     public static let buttonHeightCompact: CGFloat = 28
     public static let buttonMinWidthCompact: CGFloat = 26
     public static let buttonPaddingXCompact: CGFloat = 8
