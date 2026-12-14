@@ -20,14 +20,15 @@ enum TaskbarMetrics {
     static let cardStrokeWidth: CGFloat = 1
     static let cardFillRadius = DesignTokens.radiusSm - cardStrokeWidth
 
-    /// 실행 표시 막대와 버튼 아래 가장자리 사이 거리입니다. 0이면 막대가 선택 상자 맨 아래에 붙습니다.
+    /// 실행 표시 막대와 버튼 아래 가장자리 사이 거리입니다. 막대 아래 끝이 카드 채움의 아래 끝과 같습니다.
+    static let indicatorBottomInset = cardStrokeWidth
+
     /// 주의 표시 깜빡임 한 주기입니다. Windows 11 작업표시줄에서 잰 값으로, 빨강으로 바뀌기(0.2초), 빨강 유지(0.85초),
     /// 투명으로 바뀌기(0.4초), 투명 유지(0.25초) 순서입니다.
     static let attentionRise = 0.2
     static let attentionHold = 0.85
     static let attentionFall = 0.4
     static let attentionRest = 0.25
-    static let indicatorBottomInset: CGFloat = 0
 
     /// `caption` 글자 스타일(12pt)입니다.
     static let captionFontSize: CGFloat = 12
