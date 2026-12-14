@@ -43,7 +43,8 @@ private final class CatScreen {
         view = CatLayerView(frame: NSRect(origin: .zero, size: frame.size))
         panel = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel],
                         backing: .buffered, defer: false)
-        panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.dockWindow)) + 1)
+        // 작업표시줄보다 한 층 위입니다.
+        panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.dockWindow)) + 2)
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenNone]
         panel.ignoresMouseEvents = true
         panel.isOpaque = false
