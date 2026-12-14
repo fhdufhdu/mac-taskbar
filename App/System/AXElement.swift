@@ -39,6 +39,65 @@ struct AXElement: @unchecked Sendable {
         return value as? T
     }
 
+    /// 속성 여러 개를 호출 한 번으로 읽은 결과다.
+    struct Attributes {
+        fileprivate let values: [String: AnyObject]
+
+        /// 값이 없거나, 읽지 못했거나, 형식이 다르면 nil이다.
+        func value<T>(_ name: String) -> T? {
+            guard let value = values[name], error(name) == nil else { return nil }
+            return value as? T
+        }
+
+        /// 문자열 속성의 읽기 결과다.
+        func status(_ name: String) -> StringStatus {
+            switch error(name) {
+            case nil:
+                guard let text = values[name] as? String, !text.isEmpty else { return .absent }
+                return .value(text)
+            case .noValue, .attributeUnsupported: return .absent
+            default: return .failed
+            }
+        }
+
+        func rect(_ name: String) -> CGRect? {
+            var rect = CGRect.zero
+            guard let value = axValue(name), AXValueGetValue(value, .cgRect, &rect) else { return nil }
+            return rect
+        }
+
+        /// 창의 프레임(손쉬운 사용 좌표)이다. 위치나 크기를 읽지 못하면 nil이다.
+        var frame: CGRect? {
+            var origin = CGPoint.zero
+            var size = CGSize.zero
+            guard let position = axValue(kAXPositionAttribute), AXValueGetValue(position, .cgPoint, &origin),
+                  let dimensions = axValue(kAXSizeAttribute), AXValueGetValue(dimensions, .cgSize, &size)
+            else { return nil }
+            return CGRect(origin: origin, size: size)
+        }
+
+        private func axValue(_ name: String) -> AXValue? {
+            guard let value = values[name], CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
+            return (value as! AXValue)
+        }
+
+        /// 읽지 못한 속성은 값 자리에 오류 코드를 담은 `AXValue`가 온다.
+        private func error(_ name: String) -> AXError? {
+            var error = AXError.success
+            guard let value = axValue(name), AXValueGetValue(value, .axError, &error) else { return nil }
+            return error
+        }
+    }
+
+    /// 속성들을 대상 앱과 한 번만 통신해 읽는다. 응답 실패나 시간 초과면 nil이다.
+    func attributes(_ names: [String]) -> Attributes? {
+        var result: CFArray?
+        guard AXUIElementCopyMultipleAttributeValues(raw, names as CFArray, [], &result) == .success,
+              let values = result as? [AnyObject], values.count == names.count
+        else { return nil }
+        return Attributes(values: Dictionary(zip(names, values)) { first, _ in first })
+    }
+
     /// 문자열 속성의 읽기 결과다. 값이 없거나 비어 있으면 `absent`, 응답 실패나 시간 초과면 `failed`다.
     enum StringStatus {
         case value(String)
@@ -46,16 +105,7 @@ struct AXElement: @unchecked Sendable {
         case failed
     }
 
-    func status(_ name: String) -> StringStatus {
-        var value: CFTypeRef?
-        switch AXUIElementCopyAttributeValue(raw, name as CFString, &value) {
-        case .success:
-            guard let text = value as? String, !text.isEmpty else { return .absent }
-            return .value(text)
-        case .noValue, .attributeUnsupported: return .absent
-        default: return .failed
-        }
-    }
+    func status(_ name: String) -> StringStatus { attributes([name])?.status(name) ?? .failed }
 
     func setAttribute(_ name: String, _ value: CFTypeRef) throws {
         let error = AXUIElementSetAttributeValue(raw, name as CFString, value)
@@ -68,16 +118,7 @@ struct AXElement: @unchecked Sendable {
     }
 
     /// 창의 프레임(손쉬운 사용 좌표)이다. 위치나 크기를 읽지 못하면 nil이다.
-    var frame: CGRect? {
-        var origin = CGPoint.zero
-        var size = CGSize.zero
-        guard let position: AXValue = attribute(kAXPositionAttribute),
-              AXValueGetValue(position, .cgPoint, &origin),
-              let dimensions: AXValue = attribute(kAXSizeAttribute),
-              AXValueGetValue(dimensions, .cgSize, &size)
-        else { return nil }
-        return CGRect(origin: origin, size: size)
-    }
+    var frame: CGRect? { attributes([kAXPositionAttribute, kAXSizeAttribute])?.frame }
 
     /// 창의 프레임(손쉬운 사용 좌표)을 위치, 크기, 위치 순서로 쓴다.
     /// 먼저 쓴 위치가 화면 가장자리에서 잘려도 크기를 쓴 뒤 위치를 다시 써서 최종 위치를 맞춘다.

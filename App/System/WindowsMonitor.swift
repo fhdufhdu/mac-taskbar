@@ -210,13 +210,18 @@ final class WindowsMonitor {
         exclusionLogger.info("window excluded by subrole: app=\(bundleID ?? "?", privacy: .public) subrole=\(subrole ?? "nil", privacy: .public)")
     }
 
+    private nonisolated static let readAttributes = [
+        kAXTitleAttribute, kAXSubroleAttribute, kAXMinimizedAttribute, kAXMainAttribute, kAXPositionAttribute, kAXSizeAttribute,
+    ]
+
     private nonisolated static func readWindows(in apps: [RunningApp], primaryScreenHeight: Double) -> [WindowInfo] {
         apps.flatMap { app in
             let application = AXElement(application: app.pid)
             let focused = application.element(kAXFocusedWindowAttribute)
             return application.elements(kAXWindowsAttribute).compactMap { element -> WindowInfo? in
-                let title: String = element.attribute(kAXTitleAttribute) ?? ""
-                let subrole: String? = element.attribute(kAXSubroleAttribute)
+                let read = element.attributes(Self.readAttributes)
+                let title: String = read?.value(kAXTitleAttribute) ?? ""
+                let subrole: String? = read?.value(kAXSubroleAttribute)
                 guard WindowFilter.isListed(bundleID: app.bundleIdentifier, subrole: subrole, title: title) else {
                     if !WindowFilter.isListedSubrole(subrole) { Self.logSubroleExclusion(bundleID: app.bundleIdentifier, subrole: subrole) }
                     return nil
@@ -224,9 +229,9 @@ final class WindowsMonitor {
                 return WindowInfo(
                     id: "\(app.pid)-\(element.identity)", pid: app.pid, element: element,
                     title: title.isEmpty ? app.name : title,
-                    isMinimized: element.attribute(kAXMinimizedAttribute) == true,
-                    isMain: element.attribute(kAXMainAttribute) == true,
-                    frame: element.frame.map { ScreenCoordinates.flipped($0, primaryScreenHeight: primaryScreenHeight) },
+                    isMinimized: read?.value(kAXMinimizedAttribute) == true,
+                    isMain: read?.value(kAXMainAttribute) == true,
+                    frame: read?.frame.map { ScreenCoordinates.flipped($0, primaryScreenHeight: primaryScreenHeight) },
                     isFocused: focused.map { CFEqual($0.raw, element.raw) } ?? false,
                     windowNumber: element.windowNumber)
             }

@@ -25,8 +25,6 @@ struct TaskbarButtonView: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var isHovering = false
     @State private var isPressed = false
-    /// 주의 표시 깜빡임에서 짙은 쪽이면 true입니다.
-    @State private var attentionPhaseOn = true
 
     private var isCompact: Bool { sizeClass == .compact }
     private var activeIndicatorWidth: CGFloat { isCompact ? DesignTokens.indicatorWidthActiveCompact : DesignTokens.indicatorWidthActive }
@@ -47,7 +45,6 @@ struct TaskbarButtonView: View {
             content
             if !item.windows.isEmpty || item.needsAttention { indicator }
         }
-        .task(id: item.needsAttention) { await flashAttention() }
         .frame(width: frame.width, height: frame.height)
         .shadow(
             color: .black.opacity(isDragging ? (colorScheme == .dark ? TaskbarMetrics.shadowTooltip.darkAlpha : TaskbarMetrics.shadowTooltip.lightAlpha) : 0),
@@ -109,9 +106,7 @@ struct TaskbarButtonView: View {
         ZStack {
             RoundedRectangle(cornerRadius: DesignTokens.radiusSm).fill(fillColor)
             if item.needsAttention {
-                RoundedRectangle(cornerRadius: DesignTokens.radiusSm)
-                    .fill(Theme.swiftUIColor(DesignTokens.attentionBg))
-                    .opacity(attentionPhaseOn ? 1 : 0)
+                AttentionFillView(flashes: !Theme.reduceMotion)
             }
             if item.isFrontmost {
                 RoundedRectangle(cornerRadius: DesignTokens.radiusSm)
@@ -176,21 +171,6 @@ struct TaskbarButtonView: View {
     private var indicatorColor: ThemedColor {
         if item.needsAttention { return DesignTokens.attentionIndicator }
         return item.isFrontmost ? DesignTokens.accent : DesignTokens.indicatorRest
-    }
-
-    /// Windows처럼 사용자가 그 앱으로 전환할 때까지 주의 채움을 투명과 빨강 사이로 되풀이합니다.
-    /// 동작 줄이기가 켜져 있으면 깜빡이지 않고 짙은 채로 둡니다.
-    private func flashAttention() async {
-        attentionPhaseOn = true
-        guard item.needsAttention, !Theme.reduceMotion else { return }
-        attentionPhaseOn = false
-        while !Task.isCancelled {
-            withAnimation(.easeOut(duration: TaskbarMetrics.attentionRise)) { attentionPhaseOn = true }
-            try? await Task.sleep(for: .seconds(TaskbarMetrics.attentionRise + TaskbarMetrics.attentionHold))
-            guard !Task.isCancelled else { break }
-            withAnimation(.easeIn(duration: TaskbarMetrics.attentionFall)) { attentionPhaseOn = false }
-            try? await Task.sleep(for: .seconds(TaskbarMetrics.attentionFall + TaskbarMetrics.attentionRest))
-        }
     }
 
     private func motion(_ duration: Double) -> Animation? {
