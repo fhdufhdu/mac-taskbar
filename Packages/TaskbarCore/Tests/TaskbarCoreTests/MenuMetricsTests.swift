@@ -9,7 +9,17 @@ import Testing
     }
 
     @Test func widthHasMinimum() {
-        #expect(MenuMetrics.bodyWidth(textWidth: 100) == 280)
+        #expect(MenuMetrics.bodyWidth(textWidth: 50) == 160)
+    }
+
+    @Test func widthFollowsShortText() {
+        let expected: CGFloat = 12 + 16 + 12 + 150 + 12 + 8
+        #expect(MenuMetrics.bodyWidth(textWidth: 150) == expected)
+    }
+
+    @Test func widthHasMaximum() {
+        #expect(MenuMetrics.bodyWidth(textWidth: 320) == 380)
+        #expect(MenuMetrics.bodyWidth(textWidth: 600) == 380)
     }
 
     @Test func widthGrowsWithText() {

@@ -185,7 +185,8 @@ public enum DesignTokens {
     public static let thumbWidth: CGFloat = 224
     public static let thumbHeight: CGFloat = 126
     public static let menuItemHeight: CGFloat = 32
-    public static let menuMinWidth: CGFloat = 280
+    public static let menuMinWidth: CGFloat = 160
+    public static let menuMaxWidth: CGFloat = 380
     public static let closeSize: CGFloat = 24
     public static let badgeSize: CGFloat = 16
     public static let taskbarHeightCompact: CGFloat = 36
@@ -224,6 +225,7 @@ public enum DesignTokens {
         "thumbHeight": thumbHeight,
         "menuItemHeight": menuItemHeight,
         "menuMinWidth": menuMinWidth,
+        "menuMaxWidth": menuMaxWidth,
         "closeSize": closeSize,
         "badgeSize": badgeSize,
         "taskbarHeightCompact": taskbarHeightCompact,

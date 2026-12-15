@@ -13,8 +13,10 @@ public enum MenuMetrics {
     }
 
     /// 가장 긴 항목(보조 글자와 하위 메뉴 화살표 포함)의 글자 폭이 `textWidth`일 때의 메뉴 너비입니다.
+    /// `menuMinWidth`와 `menuMaxWidth` 사이로 맞추고, 최대 너비를 넘는 제목은 말줄임으로 줄입니다.
     public static func bodyWidth(textWidth: CGFloat) -> CGFloat {
         let content = DesignTokens.space12 + leadingSlotWidth + DesignTokens.space12 + textWidth + DesignTokens.space12
-        return max(DesignTokens.menuMinWidth, (content + 2 * DesignTokens.space4).rounded(.up))
+        let width = (content + 2 * DesignTokens.space4).rounded(.up)
+        return min(DesignTokens.menuMaxWidth, max(DesignTokens.menuMinWidth, width))
     }
 }

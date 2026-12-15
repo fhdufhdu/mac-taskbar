@@ -55,8 +55,6 @@ final class MenuModel {
     private static let font = NSFont.systemFont(ofSize: TaskbarMetrics.bodyFontSize)
     private static let trailingFont = NSFont.systemFont(ofSize: TaskbarMetrics.captionFontSize)
     private static let chevronWidth: CGFloat = 10
-    /// 제목이 이보다 길면 말줄임으로 줄입니다.
-    private static let maxTitleWidth: CGFloat = 320
 
     let entries: [MenuEntry]
     let label: String
@@ -251,7 +249,7 @@ final class MenuModel {
     private static func maxTextWidth(of entries: [MenuEntry]) -> CGFloat {
         entries.reduce(0) { widest, entry in
             guard case .item(let item) = entry else { return widest }
-            var width = min(textWidth(item.title, font), maxTitleWidth)
+            var width = textWidth(item.title, font)
             if let alternate = item.optionAlternate { width = max(width, textWidth(alternate.title, font)) }
             if let trailing = item.trailingText { width += DesignTokens.space12 + textWidth(trailing, trailingFont) }
             if item.submenu != nil { width += DesignTokens.space12 + chevronWidth }
