@@ -10,5 +10,5 @@
   "assetGroups": {},
   "blobs": {},
   "docs": { "readme": "project/README.md", "sections": [] },
-  "lastChange": { "by": "Claude", "at": "2026-12-09T05:15:00Z", "via": "Claude Code", "note": "우클릭 메뉴 미리보기를 스크립트 없이 버튼에 붙여 배치" }
+  "lastChange": { "by": "Claude", "at": "2026-12-15T02:52:10Z", "via": "Claude Code", "note": "우클릭 메뉴 너비를 최소 160px, 최대 380px 사이에서 내용에 맞춤" }
 }
