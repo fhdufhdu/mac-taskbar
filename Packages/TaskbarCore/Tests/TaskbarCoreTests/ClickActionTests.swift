@@ -56,6 +56,29 @@ struct ClickActionTests {
         #expect(ClickAction.decide(for: item(windows: windows), isHidden: false) == .restore(windowID: "a"))
     }
 
+    @Test func secondClickRestoresWindowMinimizedByClick() {
+        let windows = [win("a", minimized: true), win("b", focused: true)]
+        let result = ClickAction.decide(for: item(frontmost: true, windows: windows), isHidden: false, minimizedByClick: "a")
+        #expect(result == .restore(windowID: "a"))
+    }
+
+    @Test func windowMinimizedByClickAlreadyRestoredFallsBack() {
+        let windows = [win("a"), win("b", focused: true)]
+        let result = ClickAction.decide(for: item(frontmost: true, windows: windows), isHidden: false, minimizedByClick: "a")
+        #expect(result == .minimize(windowID: "b"))
+    }
+
+    @Test func windowMinimizedByClickGoneFallsBack() {
+        let windows = [win("b", focused: true)]
+        let result = ClickAction.decide(for: item(frontmost: true, windows: windows), isHidden: false, minimizedByClick: "a")
+        #expect(result == .minimize(windowID: "b"))
+    }
+
+    @Test func hiddenAppUnhidesBeforeRestoringClickedWindow() {
+        let windows = [win("a", minimized: true), win("b")]
+        #expect(ClickAction.decide(for: item(windows: windows), isHidden: true, minimizedByClick: "a") == .unhide)
+    }
+
     @Test func multipleWindowsNeverOpenPreview() {
         let result = ClickAction.decide(for: item(windows: [win("a"), win("b")]), isHidden: false)
         #expect(result == .raise(windowID: "a"))

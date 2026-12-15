@@ -37,6 +37,8 @@ final class TaskbarStore {
     private static let warmInterval: Duration = .seconds(2)
     /// 버튼을 왼쪽 클릭할 때 버튼 ID로 부릅니다.
     @ObservationIgnored var onItemClick: ((String) -> Void)?
+    /// 버튼을 눌러 마지막으로 최소화한 창의 `id`입니다. 키는 버튼(앱)의 `id`입니다.
+    @ObservationIgnored private var minimizedByClick: [String: String] = [:]
 
     init(settings: SettingsStore, defaults: UserDefaults = .standard) {
         self.settings = settings
@@ -142,7 +144,13 @@ final class TaskbarStore {
         let isHidden = !pids.isEmpty && pids.allSatisfy { NSRunningApplication(processIdentifier: $0)?.isHidden == true }
         func window(_ id: String) -> WindowInfo? { allWindows.first { $0.id == id } }
 
-        switch ClickAction.decide(for: current, isHidden: isHidden) {
+        let action = ClickAction.decide(for: current, isHidden: isHidden, minimizedByClick: minimizedByClick[item.id])
+        switch action {
+        case .minimize(let id): minimizedByClick[item.id] = id
+        case .restore(let id) where minimizedByClick[item.id] == id: minimizedByClick[item.id] = nil
+        default: break
+        }
+        switch action {
         case .launch: AppActions.launch(bundleID: item.id)
         case .unhide: AppActions.unhide(pids: pids)
         case .reopen: pids.first.map(AppActions.reopen)
