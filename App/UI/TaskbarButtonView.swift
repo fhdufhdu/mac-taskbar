@@ -45,7 +45,7 @@ struct TaskbarButtonView: View {
         ZStack(alignment: .bottom) {
             background
             content
-            if !item.windows.isEmpty || item.needsAttention { indicator }
+            if !item.windows.isEmpty || item.needsAttention { indicator.offset(x: indicatorOffsetX) }
         }
         .frame(width: frame.width, height: frame.height)
         .shadow(
@@ -121,8 +121,9 @@ struct TaskbarButtonView: View {
                     .font(.system(size: TaskbarMetrics.captionFontSize))
                     .foregroundStyle(Theme.swiftUIColor(DesignTokens.textPrimary))
                     .lineLimit(1)
-                    .truncationMode(.tail)
+                    .fixedSize(horizontal: true, vertical: false)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .clipped()
             }
         }
         .padding(.horizontal, showsLabel ? paddingX : 0)
@@ -144,6 +145,11 @@ struct TaskbarButtonView: View {
                 case .text(let text): BadgeView(text: text, isCompact: isCompact, iconSize: iconSize)
                 }
             }
+    }
+
+    /// 레이블이 보이면 막대를 아이콘 가운데 아래에, 아니면 단추 가운데 아래에 둡니다.
+    private var indicatorOffsetX: CGFloat {
+        showsLabel ? paddingX + iconSize / 2 - frame.width / 2 : 0
     }
 
     /// 주의를 요청한 앱은 맨 앞 앱보다 넓은 빨간 막대를 그립니다. 막대는 깜빡이지 않습니다.

@@ -25,7 +25,7 @@ final class FlyoutController {
         let content: NSView
         let owner: String
         let kind: FlyoutKind
-        let anchor: CGRect
+        var anchor: CGRect
         let barTop: CGFloat
         let screen: NSScreen
         /// 카드(그림자 여백을 뺀 본체)가 놓이는 화면 프레임입니다.
@@ -56,9 +56,10 @@ final class FlyoutController {
     /// 우클릭 메뉴가 열려 있으면 그 메뉴를 연 버튼의 owner입니다. 버튼은 이 값으로 호버 모양을 유지합니다.
     var menuOwner: String? { presented?.kind == .menu ? presented?.owner : nil }
 
-    /// owner 버튼의 창 미리보기가 `displayID` 화면에 열려 있으면 true입니다. 버튼은 이 값으로 호버 모양을 유지합니다.
-    func isPreviewOpen(owner: String, on displayID: CGDirectDisplayID) -> Bool {
-        presented?.kind == .preview && presented?.owner == owner && presented?.screen.displayID == displayID
+    /// owner 앱의 창 미리보기가 `displayID` 화면에서 `anchor` 버튼 위에 열려 있으면 true입니다. 버튼은 이 값으로 호버 모양을 유지합니다.
+    func isPreviewOpen(owner: String, anchor: CGRect, on displayID: CGDirectDisplayID) -> Bool {
+        presented?.kind == .preview && presented?.owner == owner && presented?.anchor == anchor
+            && presented?.screen.displayID == displayID
     }
 
     /// `content`를 `anchor` 위에 엽니다. 이미 열려 있는 플라이아웃은 먼저 닫습니다.
@@ -226,6 +227,7 @@ final class FlyoutController {
         if let open, open != owner, !keepsOtherPreview { close() }
         if hover.enter(owner, open: open) == .keepOpen {
             openTask?.cancel()
+            moveAnchor(to: anchor)
             return
         }
         let wait = keepsOtherPreview ? max(previewCloseDelay(), DesignTokens.Motion.fast) : delay
@@ -250,6 +252,20 @@ final class FlyoutController {
             let swapping = presented != nil
             if swapping { dismissAnimated() } else { dismissImmediately() }
             show(content: content, anchor: anchor, barTop: barTop, on: screen, kind: kind, owner: owner, rises: !swapping)
+        }
+    }
+
+    /// 열린 미리보기의 기준 버튼을 `anchor`로 옮기고 패널을 새 자리로 미끄러뜨립니다. 같은 앱의 다른 창 단추로 포인터가 옮겨 갔을 때 씁니다.
+    private func moveAnchor(to anchor: CGRect) {
+        guard let current = presented, current.kind == .preview, current.anchor != anchor else { return }
+        let cardFrame = FlyoutPlacement.frame(
+            size: current.chrome.cardSize, anchor: anchor, barTop: current.barTop, screenFrame: current.screen.frame)
+        presented?.anchor = anchor
+        presented?.cardFrame = cardFrame
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = Theme.reduceMotion ? 0 : DesignTokens.Motion.fast
+            context.timingFunction = CAMediaTimingFunction(controlPoints: 0, 0, 0, 1)
+            current.panel.animator().setFrame(current.chrome.panelFrame(forCardFrame: cardFrame), display: true)
         }
     }
 

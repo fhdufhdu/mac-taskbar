@@ -4,7 +4,8 @@ extension TaskbarItem {
     /// 보조 기술이 읽는 레이블입니다. "앱 이름, 창 제목" 뒤에 "맨 앞", "주의 필요", "알림 N개", "실행 안 함"이 상태대로 붙습니다.
     public var accessibilityLabel: String {
         var parts = [name]
-        if isRunning, label != name { parts.append(label) }
+        let title = label.trimmingCharacters(in: .whitespacesAndNewlines)
+        if isRunning, title != name, !title.isEmpty { parts.append(title) }
         if isFrontmost { parts.append("맨 앞") }
         if needsAttention { parts.append("주의 필요") }
         switch BadgeText.display(badge) {

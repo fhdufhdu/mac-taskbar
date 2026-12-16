@@ -203,7 +203,7 @@ enum WindowsFlyout {
     static func makeContent(for item: TaskbarItem, store: TaskbarStore, screen: NSScreen) -> NSView {
         let granted = ScreenRecordingPermission.isGranted
         let model = WindowsFlyoutModel(
-            appName: item.name, icon: store.icon(for: item), owner: item.id, screen: screen,
+            appName: item.name, icon: store.icon(for: item), owner: item.appID, screen: screen,
             source: { store.windowInfos(for: item, on: screen) },
             capturesThumbnails: granted)
         let view: NSView

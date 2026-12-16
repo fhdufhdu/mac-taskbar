@@ -229,7 +229,10 @@ struct TaskbarView: View {
                             item: item, frame: frame, isDragging: isDragged,
                             labelMode: layout.labelMode, sizeClass: layout.sizeClass,
                             isClipped: layout.isButtonClipped(at: model.items.firstIndex { $0.id == item.id } ?? -1),
-                            isPreviewOpen: { FlyoutController.shared.isPreviewOpen(owner: item.id, on: model.displayID) },
+                            isPreviewOpen: {
+                                guard let anchor = model.placement(frame: frame, barHeight: layout.barHeight)?.anchor else { return false }
+                                return FlyoutController.shared.isPreviewOpen(owner: item.appID, anchor: anchor, on: model.displayID)
+                            },
                             onHoverChange: hoverHandler(for: item, frame: frame, barHeight: layout.barHeight),
                             onActivate: { model.activate(item.id, store: store) },
                             onContextMenu: { model.openContextMenu(for: item.id, store: store) },
@@ -295,7 +298,7 @@ struct TaskbarView: View {
         let flyoutHover: (Bool) -> Void
         if item.isRunning, !item.windows.isEmpty {
             let delay = Double(store.settings.settings.previewDelayMs) / 1000
-            flyoutHover = hover(owner: item.id, frame: frame, barHeight: barHeight, kind: .preview, delay: delay) { screen in
+            flyoutHover = hover(owner: item.appID, frame: frame, barHeight: barHeight, kind: .preview, delay: delay) { screen in
                 WindowsFlyout.makeContent(for: item, store: store, screen: screen)
             }
         } else {
