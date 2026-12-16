@@ -24,6 +24,8 @@ final class FlyoutController {
         let chrome: FlyoutChrome
         let content: NSView
         let owner: String
+        /// 플라이아웃이 기대고 있는 버튼의 id입니다. 같은 앱의 다른 창 단추로 옮기면 바뀝니다.
+        var buttonID: String
         let kind: FlyoutKind
         var anchor: CGRect
         let barTop: CGFloat
@@ -40,6 +42,8 @@ final class FlyoutController {
     private var openTask: Task<Void, Never>?
     private var closeTask: Task<Void, Never>?
     private var hover = HoverSequence()
+    /// 포인터가 지금 올라가 있는 버튼의 id입니다. 같은 앱의 단추 사이를 옮길 때 나중 단추의 들어옴이 앞 단추의 벗어남보다 먼저 와도 닫히지 않게 합니다.
+    private var hoveredButton: String?
     @ObservationIgnored private var localKeyMonitor: Any?
     @ObservationIgnored private var globalKeyMonitor: Any?
     @ObservationIgnored private var localClickMonitor: Any?
@@ -56,9 +60,9 @@ final class FlyoutController {
     /// 우클릭 메뉴가 열려 있으면 그 메뉴를 연 버튼의 owner입니다. 버튼은 이 값으로 호버 모양을 유지합니다.
     var menuOwner: String? { presented?.kind == .menu ? presented?.owner : nil }
 
-    /// owner 앱의 창 미리보기가 `displayID` 화면에서 `anchor` 버튼 위에 열려 있으면 true입니다. 버튼은 이 값으로 호버 모양을 유지합니다.
-    func isPreviewOpen(owner: String, anchor: CGRect, on displayID: CGDirectDisplayID) -> Bool {
-        presented?.kind == .preview && presented?.owner == owner && presented?.anchor == anchor
+    /// owner 앱의 창 미리보기가 `displayID` 화면에서 `buttonID` 버튼에 기대어 열려 있으면 true입니다. 버튼은 이 값으로 호버 모양을 유지합니다.
+    func isPreviewOpen(owner: String, buttonID: String, on displayID: CGDirectDisplayID) -> Bool {
+        presented?.kind == .preview && presented?.owner == owner && presented?.buttonID == buttonID
             && presented?.screen.displayID == displayID
     }
 
@@ -67,7 +71,7 @@ final class FlyoutController {
     /// `rises`가 false면 아래에서 올라오지 않고 제자리에서 나타납니다.
     func show(
         content: NSView, anchor: CGRect, barTop: CGFloat, on screen: NSScreen, kind: FlyoutKind, owner: String,
-        rises: Bool = true
+        buttonID: String? = nil, rises: Bool = true
     ) {
         cancelTimers()
         dismissImmediately()
@@ -86,7 +90,7 @@ final class FlyoutController {
             flyoutHoverChanged(inside)
         }
         presented = Presented(
-            panel: panel, chrome: chrome, content: content, owner: owner, kind: kind,
+            panel: panel, chrome: chrome, content: content, owner: owner, buttonID: buttonID ?? owner, kind: kind,
             anchor: anchor, barTop: barTop, screen: screen, cardFrame: contentFrame)
         installKeyMonitors()
 
@@ -170,7 +174,7 @@ final class FlyoutController {
         panel.appearance = Theme.appearance(for: .menu)
         panel.onCancel = { [weak self] in self?.closeSubmenu() }
         child = Presented(
-            panel: panel, chrome: chrome, content: content, owner: owner, kind: .menu,
+            panel: panel, chrome: chrome, content: content, owner: owner, buttonID: owner, kind: .menu,
             anchor: parent.anchor, barTop: parent.barTop, screen: parent.screen, cardFrame: cardFrame,
             onClosed: onClosed)
 
@@ -216,10 +220,12 @@ final class FlyoutController {
     /// 미리보기로 가는 길에 이웃 버튼을 스쳐도 닫힘 지연 안에 미리보기에 닿으면 계속 열려 있습니다.
     /// 우클릭 메뉴가 열려 있으면 아무 일도 하지 않습니다. 메뉴는 Esc, 바깥 클릭, 항목 실행으로만 닫힙니다.
     func hoverBegan(
-        owner: String, anchor: CGRect, barTop: CGFloat, on screen: NSScreen, kind: FlyoutKind = .tooltip,
-        delay: TimeInterval = DesignTokens.Motion.hoverDelay, makeContent: @escaping @MainActor () -> NSView
+        owner: String, buttonID: String? = nil, anchor: CGRect, barTop: CGFloat, on screen: NSScreen,
+        kind: FlyoutKind = .tooltip, delay: TimeInterval = DesignTokens.Motion.hoverDelay, makeContent: @escaping @MainActor () -> NSView
     ) {
         guard presented?.kind != .menu else { return }
+        let buttonID = buttonID ?? owner
+        hoveredButton = buttonID
         let open = presented?.owner
         let keepsOtherPreview = open != nil && open != owner && presented?.kind == .preview
         closeTask?.cancel()
@@ -227,7 +233,7 @@ final class FlyoutController {
         if let open, open != owner, !keepsOtherPreview { close() }
         if hover.enter(owner, open: open) == .keepOpen {
             openTask?.cancel()
-            moveAnchor(to: anchor)
+            moveAnchor(to: anchor, buttonID: buttonID)
             return
         }
         let wait = keepsOtherPreview ? max(previewCloseDelay(), DesignTokens.Motion.fast) : delay
@@ -251,13 +257,15 @@ final class FlyoutController {
             // 열려 있던 미리보기는 새 플라이아웃과 겹쳐 사라집니다.
             let swapping = presented != nil
             if swapping { dismissAnimated() } else { dismissImmediately() }
-            show(content: content, anchor: anchor, barTop: barTop, on: screen, kind: kind, owner: owner, rises: !swapping)
+            show(content: content, anchor: anchor, barTop: barTop, on: screen, kind: kind, owner: owner, buttonID: buttonID, rises: !swapping)
         }
     }
 
     /// 열린 미리보기의 기준 버튼을 `anchor`로 옮기고 패널을 새 자리로 미끄러뜨립니다. 같은 앱의 다른 창 단추로 포인터가 옮겨 갔을 때 씁니다.
-    private func moveAnchor(to anchor: CGRect) {
-        guard let current = presented, current.kind == .preview, current.anchor != anchor else { return }
+    private func moveAnchor(to anchor: CGRect, buttonID: String) {
+        guard let current = presented, current.kind == .preview else { return }
+        presented?.buttonID = buttonID
+        guard current.anchor != anchor else { return }
         let cardFrame = FlyoutPlacement.frame(
             size: current.chrome.cardSize, anchor: anchor, barTop: current.barTop, screenFrame: current.screen.frame)
         presented?.anchor = anchor
@@ -271,8 +279,11 @@ final class FlyoutController {
 
     /// 포인터가 owner의 버튼을 떠났을 때 부릅니다. 열기 예약을 취소하고, 플라이아웃이 열려 있으면 닫기를 예약합니다.
     /// 다른 owner의 미리보기로 바꾸려던 예약을 취소한 경우에도 그 미리보기의 닫기를 예약합니다.
-    func hoverEnded(owner: String) {
+    /// 같은 앱의 다른 단추로 포인터가 이미 들어왔으면(`buttonID`가 지금 올라간 버튼이 아니면) 아무 일도 하지 않습니다.
+    func hoverEnded(owner: String, buttonID: String? = nil) {
         guard presented?.kind != .menu else { return }
+        if let hoveredButton, hoveredButton != (buttonID ?? owner) { return }
+        hoveredButton = nil
         let exit = hover.exit(owner, open: presented?.owner)
         if exit.cancelsPending { openTask?.cancel() }
         if exit.schedulesClose || (exit.cancelsPending && presented != nil) { scheduleClose(leavingButton: true) }

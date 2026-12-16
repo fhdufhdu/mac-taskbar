@@ -196,10 +196,15 @@ final class ScreenModel {
         if items != newItems { items = newItems }
         if layout != newLayout { layout = newLayout }
         HoverKeyTap.shared.clearButtonTarget(unlessRunning: runningIDs)
-        if let layout = layout, let hovered = HoverKeyTap.shared.buttonTargetItemID,
-           let index = newItems.firstIndex(where: { $0.id == hovered }), layout.buttonFrames.indices.contains(index),
-           let anchor = placement(frame: layout.buttonFrames[index], barHeight: layout.barHeight)?.anchor {
-            HoverKeyTap.shared.clearButtonTarget(itemID: hovered, unlessAnchor: anchor)
+        if let hovered = HoverKeyTap.shared.buttonTargetItemID(on: displayID) {
+            if let index = newItems.firstIndex(where: { $0.id == hovered }) {
+                if let layout, layout.buttonFrames.indices.contains(index),
+                   let anchor = placement(frame: layout.buttonFrames[index], barHeight: layout.barHeight)?.anchor {
+                    HoverKeyTap.shared.clearButtonTarget(itemID: hovered, unlessAnchor: anchor)
+                }
+            } else {
+                HoverKeyTap.shared.clearButtonTarget(itemID: hovered)
+            }
         }
         if let drag {
             let group = newLayout.buttonFrames.count == items.count
@@ -230,8 +235,7 @@ struct TaskbarView: View {
                             labelMode: layout.labelMode, sizeClass: layout.sizeClass,
                             isClipped: layout.isButtonClipped(at: model.items.firstIndex { $0.id == item.id } ?? -1),
                             isPreviewOpen: {
-                                guard let anchor = model.placement(frame: frame, barHeight: layout.barHeight)?.anchor else { return false }
-                                return FlyoutController.shared.isPreviewOpen(owner: item.appID, anchor: anchor, on: model.displayID)
+                                FlyoutController.shared.isPreviewOpen(owner: item.appID, buttonID: item.id, on: model.displayID)
                             },
                             onHoverChange: hoverHandler(for: item, frame: frame, barHeight: layout.barHeight),
                             onActivate: { model.activate(item.id, store: store) },
@@ -298,7 +302,7 @@ struct TaskbarView: View {
         let flyoutHover: (Bool) -> Void
         if item.isRunning, !item.windows.isEmpty {
             let delay = Double(store.settings.settings.previewDelayMs) / 1000
-            flyoutHover = hover(owner: item.appID, frame: frame, barHeight: barHeight, kind: .preview, delay: delay) { screen in
+            flyoutHover = hover(owner: item.appID, buttonID: item.id, frame: frame, barHeight: barHeight, kind: .preview, delay: delay) { screen in
                 WindowsFlyout.makeContent(for: item, store: store, screen: screen)
             }
         } else {
@@ -308,7 +312,7 @@ struct TaskbarView: View {
         return { isInside in
             flyoutHover(isInside)
             if isInside, item.isRunning, model.drag == nil, let anchor = placement(frame: frame, barHeight: barHeight)?.anchor {
-                HoverKeyTap.shared.enter(.init(owner: keyOwner, kind: .appButton, rect: anchor, itemID: item.id, appID: item.appID) { [store] action in
+                HoverKeyTap.shared.enter(.init(owner: keyOwner, kind: .appButton, rect: anchor, itemID: item.id, appID: item.appID, displayID: model.displayID) { [store] action in
                     guard action == .quitApp else { return }
                     store.pids(for: item).forEach { AppActions.quit(pid: $0, force: false) }
                 })
@@ -326,21 +330,22 @@ struct TaskbarView: View {
         }
     }
 
-    /// 버튼 위에 포인터가 올라오거나 떠날 때 플라이아웃 열기·닫기를 알리는 함수를 만듭니다.
+    /// 버튼 위에 포인터가 올라오거나 떠날 때 플라이아웃 열기·닫기를 알리는 함수를 만듭니다. `buttonID`가 없으면 `owner`가 버튼 하나뿐입니다.
     private func hover(
-        owner: String, frame: CGRect, barHeight: CGFloat, kind: FlyoutKind,
+        owner: String, buttonID: String? = nil, frame: CGRect, barHeight: CGFloat, kind: FlyoutKind,
         delay: TimeInterval = DesignTokens.Motion.hoverDelay,
         content: @escaping @MainActor (NSScreen) -> NSView
     ) -> (Bool) -> Void {
         return { isInside in
             guard model.drag == nil else { return }
             guard isInside else {
-                FlyoutController.shared.hoverEnded(owner: owner)
+                FlyoutController.shared.hoverEnded(owner: owner, buttonID: buttonID)
                 return
             }
             guard let place = placement(frame: frame, barHeight: barHeight) else { return }
             FlyoutController.shared.hoverBegan(
-                owner: owner, anchor: place.anchor, barTop: place.barTop, on: place.screen, kind: kind, delay: delay
+                owner: owner, buttonID: buttonID, anchor: place.anchor, barTop: place.barTop, on: place.screen, kind: kind,
+                delay: delay
             ) { content(place.screen) }
         }
     }
