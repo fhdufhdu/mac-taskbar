@@ -16,7 +16,7 @@ Taskbar 최종 빌드(BASE 96767b2)를 `docs/intent.md`의 완료 기준과 구�
 | 1b. 끄거나 종료하면 원래 값으로 복원 | 정상 종료(SIGTERM) 뒤 tilesize가 원래 값 64로 돌아오고, 재실행 뒤 다시 16 | ✅ | 화면과 `defaults read` 출력으로 확인(2026-12-14), 파일 없음 |
 | 1c. 설정 화면 "독 복원" 버튼 | 버튼을 누르는 입력을 하지 않음. 판단 로직은 단위 테스트(`DockAutohideTests`)만 확인 | 확인하지 못함 — 입력 장치를 쓰지 않음 | `Packages/TaskbarCore/Tests/TaskbarCoreTests` |
 | 2a. 모니터마다 아래쪽에 작업표시줄 하나 | `CGWindowListCopyWindowInfo`로 Taskbar 패널을 읽음: 화면 3개에 48pt 패널 3개, 로그 "panels synced: created 3" | ✅ | `.superpowers/sdd/2026-12-09-taskbar/evidence/task-17/launch-log.txt`, `.superpowers/sdd/2026-12-09-taskbar/evidence/task-6/01-default-d1.png` |
-| 2b. 정렬·창 제목 표시·자기 화면만·작은 단추 옵션 | 설정 값을 바꿔 재실행한 스크린샷과 `TaskbarLayoutTests` | ✅ | `.superpowers/sdd/2026-12-09-taskbar/evidence/task-6/02-center-*.png` ~ `06-center-nolabels-*.png`, `.superpowers/sdd/2026-12-09-taskbar/evidence/task-16A/center-bar.png` |
+| 2b. 정렬·단추 합치기·자기 화면만·작은 단추 옵션 | 설정 값을 바꿔 재실행한 스크린샷과 `TaskbarLayoutTests` | ✅ | `.superpowers/sdd/2026-12-09-taskbar/evidence/task-6/02-center-*.png` ~ `06-center-nolabels-*.png`, `.superpowers/sdd/2026-12-09-taskbar/evidence/task-16A/center-bar.png` |
 | 2c. 모니터 연결·분리 | 모니터를 직접 뽑고 꽂을 수 없음. 코드 경로(`syncPanels`)만 읽음 | 확인하지 못함 — 하드웨어 조작 필요 | `.superpowers/sdd/2026-12-09-taskbar/evidence/task-6/` 보고서 |
 | 3a. 앱 버튼(아이콘, 맨 앞 창 제목, 실행·활성 막대, 최소화 창 포함) | 스크린샷과 `TaskbarItemsTests` | ✅ | `.superpowers/sdd/2026-12-09-taskbar/evidence/task-6/01-default-d1.png`, `.superpowers/sdd/2026-12-09-taskbar/evidence/task-16A/leading-bar.png` |
 | 3b. 알림 배지 | 독이 숨겨진 상태에서도 시스템 설정 배지 "1"이 읽히고 버튼 위에 그려짐 | ✅ | `.superpowers/sdd/2026-12-09-taskbar/evidence/task-13/dock-hidden.txt`, `.superpowers/sdd/2026-12-09-taskbar/evidence/task-13/empty-dialog.png` |
@@ -79,4 +79,5 @@ Taskbar 최종 빌드(BASE 96767b2)를 `docs/intent.md`의 완료 기준과 구�
 | 호버·눌림 모양 | 버튼 위에 포인터를 올리고 누른 상태의 채움 색이 디자인과 맞는지 봅니다. |
 | 창이 둘 이상인 버튼의 겹친 카드 | 창이 2개 이상인 앱 버튼에 포인터를 올리고, 미리보기로 포인터를 옮기고, 버튼을 눌러 봅니다. 그동안 카드 두 장이 겹쳐 보이고, 벗어나면 배경과 겹침이 함께 사라지는지, 아이콘과 표시 막대가 움직이지 않는지 봅니다. 창이 1개인 앱은 카드가 한 장인지 봅니다. |
 | 백그라운드에서 창 캡처 | 설정 > "백그라운드에서 창 캡처"를 끄고 미리보기를 띄우지 않은 채 몇 초 기다려, 메뉴 막대의 보라색 화면 녹화 표시기가 사라지는지 봅니다. 미리보기를 띄운 적 없는 창을 최소화하면 썸네일 자리에 앱 아이콘이 보이는지 봅니다. 다시 켜고 창을 2초 넘게 앞에 둔 뒤 최소화하면 그 창의 마지막 화면이 보이는지 봅니다. |
+| 창별 단추와 합치기 | 설정 > "작업표시줄 단추 합치기"를 "안 함"으로 두고 창이 둘 이상인 앱에서 창마다 단추가 나란히 생기는지, 막대가 아이콘 아래에 단추마다 하나씩 있는지 봅니다. 단추를 눌러 그 창만 앞으로·최소화·복원되는지, 포인터를 올리면 그 앱의 모든 창 미리보기가 열리는지, 단추 하나를 끌면 같은 앱 단추가 함께 움직이는지 봅니다. 앱을 많이 열어 꽉 차면 모든 단추가 같은 너비로 줄고 제목이 "…" 없이 잘리는지 봅니다. "작업표시줄이 꽉 찼을 때"로 바꿔 꽉 차면 앱마다 합쳐지고 창을 닫아 여유가 생기면 다시 나뉘는지, "항상"이면 아이콘만 보이는지 봅니다. |
 | 설정 지연 입력 | 설정에서 미리보기 지연에 2500을 입력하고 Return을 눌러 2000으로 맞춰지는지 봅니다. |
