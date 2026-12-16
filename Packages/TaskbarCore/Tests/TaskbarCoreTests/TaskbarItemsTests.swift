@@ -117,3 +117,85 @@ struct TaskbarItemsTests {
         #expect(build([], [snap, snap]).map(\.id) == ["name:N"])
     }
 }
+
+struct SplitByWindowTests {
+    private func win(_ id: String, _ title: String, focused: Bool = false) -> WindowSummary {
+        WindowSummary(id: id, title: title, isMinimized: false, isFocused: focused, frame: nil)
+    }
+
+    private func item(
+        _ id: String, name: String = "앱", running: Bool = true, front: Bool = false,
+        windows: [WindowSummary] = [], badge: String? = nil, attention: Bool = false
+    ) -> TaskbarItem {
+        TaskbarItem(
+            id: id, name: name, label: name, isPinned: false, isRunning: running, isFrontmost: front,
+            windows: windows, badge: badge, needsAttention: attention
+        )
+    }
+
+    private func split(_ items: [TaskbarItem], order: [String: [String]] = [:]) -> [TaskbarItem] {
+        TaskbarItems.splitByWindow(items, windowOrder: order)
+    }
+
+    @Test func splitsRunningAppPerWindow() {
+        let result = split([item("a", windows: [win("1", "첫째"), win("2", "둘째")]), item("b", windows: [win("3", "셋째")])])
+        #expect(result.map(\.id) == ["a#1", "a#2", "b#3"])
+        #expect(result.map { $0.windows.map(\.id) } == [["1"], ["2"], ["3"]])
+    }
+
+    @Test func windowButtonLabelIsWindowTitle() {
+        let result = split([item("a", windows: [win("1", "첫째"), win("2", "둘째")])])
+        #expect(result.map(\.label) == ["첫째", "둘째"])
+    }
+
+    @Test func emptyTitleFallsBackToAppName() {
+        let result = split([item("a", name: "앱", windows: [win("1", "  ")])])
+        #expect(result[0].label == "앱")
+    }
+
+    @Test func onlyFocusedWindowOfFrontAppIsFrontmost() {
+        let front = item("a", front: true, windows: [win("1", "x"), win("2", "y", focused: true)])
+        let back = item("b", front: false, windows: [win("3", "z", focused: true)])
+        let result = split([front, back])
+        #expect(result.map(\.isFrontmost) == [false, true, false])
+    }
+
+    @Test func appWithoutWindowsStaysSingle() {
+        let result = split([item("a")])
+        #expect(result.map(\.id) == ["a"])
+        #expect(result[0].windowID == nil)
+    }
+
+    @Test func pinnedNotRunningStaysSingle() {
+        let result = split([item("a", running: false)])
+        #expect(result.map(\.id) == ["a"])
+    }
+
+    @Test func badgeOnFirstWindowOnly() {
+        let result = split([item("a", windows: [win("1", "x"), win("2", "y")], badge: "3")])
+        #expect(result.map(\.badge) == ["3", nil])
+    }
+
+    @Test func attentionOnAllWindows() {
+        let result = split([item("a", windows: [win("1", "x"), win("2", "y")], attention: true)])
+        #expect(result.map(\.needsAttention) == [true, true])
+    }
+
+    @Test func windowButtonsKeepFirstSeenOrder() {
+        let a = item("a", windows: [win("1", "x"), win("2", "y"), win("3", "z")])
+        let result = split([a], order: ["a": ["3", "1", "2"]])
+        #expect(result.map(\.windowID) == ["3", "1", "2"])
+    }
+
+    @Test func unknownWindowsGoLast() {
+        let a = item("a", windows: [win("1", "x"), win("2", "y"), win("3", "z")])
+        let result = split([a], order: ["a": ["3"]])
+        #expect(result.map(\.windowID) == ["3", "1", "2"])
+    }
+
+    @Test func appIDKeptOnWindowButtons() {
+        let result = split([item("a", windows: [win("1", "x")]), item("b")])
+        #expect(result.map(\.appID) == ["a", "b"])
+        #expect(result.map(\.windowID) == ["1", nil])
+    }
+}

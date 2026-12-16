@@ -51,10 +51,15 @@ public struct TaskbarItem: Sendable, Equatable, Identifiable {
     public let badge: String?
     /// 앱이 주의를 요청했고 아직 사용자가 그 앱으로 전환하지 않았으면 true입니다.
     public let needsAttention: Bool
+    /// 앱을 가리키는 ID입니다. 앱 단추는 `id`와 같고, 창 단추는 그 창이 속한 앱 단추의 `id`입니다.
+    public let appID: String
+    /// 창 단추일 때만 그 창의 ID입니다.
+    public let windowID: String?
 
     public init(
         id: String, name: String, label: String, isPinned: Bool, isRunning: Bool, isFrontmost: Bool,
-        windows: [WindowSummary], badge: String?, needsAttention: Bool = false
+        windows: [WindowSummary], badge: String?, needsAttention: Bool = false,
+        appID: String? = nil, windowID: String? = nil
     ) {
         self.id = id
         self.name = name
@@ -65,6 +70,8 @@ public struct TaskbarItem: Sendable, Equatable, Identifiable {
         self.windows = windows
         self.badge = badge
         self.needsAttention = needsAttention
+        self.appID = appID ?? id
+        self.windowID = windowID
     }
 
     /// 번들 ID가 있는 버튼만 고정할 수 있습니다. 번들 ID가 없는 앱의 버튼 ID는 `pid:`로 시작합니다.
@@ -134,6 +141,33 @@ public enum TaskbarItems {
             items.append(built)
         }
         return items
+    }
+
+    /// 창이 있는 실행 중 앱 단추를 창마다 하나씩 나눕니다. 나머지 단추는 그대로 둡니다.
+    /// 앱 순서는 유지하고, 앱 안에서는 `windowOrder[appID]`(창이 처음 보인 순서의 창 ID)를 따르며 목록에 없는 창은 원래 순서로 뒤에 놓습니다.
+    public static func splitByWindow(_ items: [TaskbarItem], windowOrder: [String: [String]]) -> [TaskbarItem] {
+        items.flatMap { item -> [TaskbarItem] in
+            guard item.isRunning, !item.windows.isEmpty else { return [item] }
+            let rank = Dictionary(uniqueKeysWithValues: (windowOrder[item.id] ?? []).enumerated().map { ($1, $0) })
+            let ordered = item.windows.enumerated()
+                .sorted { (rank[$0.element.id] ?? Int.max, $0.offset) < (rank[$1.element.id] ?? Int.max, $1.offset) }
+                .map(\.element)
+            return ordered.enumerated().map { index, window in
+                TaskbarItem(
+                    id: "\(item.id)#\(window.id)",
+                    name: item.name,
+                    label: window.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? item.name : window.title,
+                    isPinned: item.isPinned,
+                    isRunning: true,
+                    isFrontmost: item.isFrontmost && window.isFocused,
+                    windows: [window],
+                    badge: index == 0 ? item.badge : nil,
+                    needsAttention: item.needsAttention,
+                    appID: item.id,
+                    windowID: window.id
+                )
+            }
+        }
     }
 
     private static func itemID(for app: AppSnapshot) -> String {
