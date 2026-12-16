@@ -98,7 +98,7 @@ public enum TaskbarItems {
         var groups: [(id: String, apps: [AppSnapshot])] = []
         var groupIndex: [String: Int] = [:]
         for app in sorted {
-            let id = itemID(for: app)
+            let id = appID(for: app)
             if let index = groupIndex[id] {
                 groups[index].apps.append(app)
             } else {
@@ -170,7 +170,8 @@ public enum TaskbarItems {
         }
     }
 
-    private static func itemID(for app: AppSnapshot) -> String {
+    /// 스냅샷이 속한 앱 단추의 ID입니다. 번들 ID, 없으면 `pid:`, 그것도 없으면 `name:`입니다.
+    public static func appID(for app: AppSnapshot) -> String {
         app.bundleID ?? app.pid.map { "pid:\($0)" } ?? "name:\(app.name)"
     }
 

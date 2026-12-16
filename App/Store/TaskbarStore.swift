@@ -39,7 +39,7 @@ final class TaskbarStore {
     private static let warmInterval: Duration = .seconds(2)
     /// 버튼을 왼쪽 클릭할 때 버튼 ID로 부릅니다.
     @ObservationIgnored var onItemClick: ((String) -> Void)?
-    /// 버튼을 눌러 마지막으로 최소화한 창의 `id`입니다. 키는 버튼(앱)의 `id`입니다.
+    /// 버튼을 눌러 마지막으로 최소화한 창의 `id`입니다. 키는 버튼의 `id`입니다(창 단추는 창마다 따로입니다).
     @ObservationIgnored private var minimizedByClick: [String: String] = [:]
 
     init(settings: SettingsStore, defaults: UserDefaults = .standard) {
@@ -243,7 +243,7 @@ final class TaskbarStore {
 
         var current: [String: [String]] = [:]
         for app in updated {
-            let appID = app.bundleID ?? app.pid.map { "pid:\($0)" } ?? "name:\(app.name)"
+            let appID = TaskbarItems.appID(for: app)
             current[appID, default: []].append(contentsOf: app.windows.map(\.id))
         }
         var order: [String: [String]] = [:]

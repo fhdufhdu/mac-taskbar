@@ -305,7 +305,7 @@ struct TaskbarView: View {
         return { isInside in
             flyoutHover(isInside)
             if isInside, item.isRunning, model.drag == nil, let anchor = placement(frame: frame, barHeight: barHeight)?.anchor {
-                HoverKeyTap.shared.enter(.init(owner: keyOwner, kind: .appButton, rect: anchor, itemID: item.id) { [store] action in
+                HoverKeyTap.shared.enter(.init(owner: keyOwner, kind: .appButton, rect: anchor, itemID: item.id, appID: item.appID) { [store] action in
                     guard action == .quitApp else { return }
                     store.pids(for: item).forEach { AppActions.quit(pid: $0, force: false) }
                 })

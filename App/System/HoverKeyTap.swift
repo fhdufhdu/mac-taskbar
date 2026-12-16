@@ -11,12 +11,13 @@ final class HoverKeyTap {
 
     /// 포인터가 올라간 곳과 그곳에서 할 일입니다. `owner`로 같은 곳의 올림·벗어남을 짝짓고,
     /// `rect`(AppKit 화면 좌표)를 포인터가 벗어났는데 벗어남 알림을 놓친 경우의 안전장치로 씁니다.
-    /// `itemID`는 앱 버튼 대상일 때 그 버튼의 id입니다.
+    /// `itemID`는 앱 버튼 대상일 때 그 버튼의 id이고, `appID`는 그 버튼이 속한 앱 버튼의 id입니다.
     struct Target {
         let owner: String
         let kind: HoverKeyTarget
         let rect: CGRect
         var itemID: String?
+        var appID: String?
         let perform: @MainActor (HoverKeyAction) -> Void
     }
 
@@ -56,9 +57,9 @@ final class HoverKeyTap {
         setEnabled(false)
     }
 
-    /// 대상이 앱 버튼이고 그 버튼이 `runningIDs`에 없으면(사라졌거나 실행 중이 아님) 비웁니다.
+    /// 대상이 앱 버튼이고 그 버튼이 속한 앱이 `runningIDs`에 없으면(사라졌거나 실행 중이 아님) 비웁니다.
     func clearButtonTarget(unlessRunning runningIDs: Set<String>) {
-        guard let target, target.kind == .appButton, let itemID = target.itemID, !runningIDs.contains(itemID) else { return }
+        guard let target, target.kind == .appButton, let appID = target.appID, !runningIDs.contains(appID) else { return }
         clear()
     }
 
