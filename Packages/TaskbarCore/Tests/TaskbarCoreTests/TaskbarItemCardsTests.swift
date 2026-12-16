@@ -2,9 +2,9 @@ import Testing
 @testable import TaskbarCore
 
 @Suite struct TaskbarItemCardsTests {
-    private func item(windows count: Int) -> TaskbarItem {
+    private func item(windows count: Int, isRunning: Bool = true) -> TaskbarItem {
         TaskbarItem(
-            id: "x", name: "메모", label: "메모", isPinned: true, isRunning: true, isFrontmost: false,
+            id: "x", name: "메모", label: "메모", isPinned: true, isRunning: isRunning, isFrontmost: false,
             windows: (0..<count).map {
                 WindowSummary(id: "\($0)", title: "", isMinimized: false, isFocused: false, frame: nil)
             },
@@ -14,6 +14,13 @@ import Testing
     @Test(arguments: [(0, 1), (1, 1), (2, 2), (3, 2)])
     func cardsWithBackground(windows: Int, cards: Int) {
         #expect(item(windows: windows).cardCount(hasBackground: true) == cards)
+    }
+
+    @Test func labelOnlyWhenRunningWithWindows() {
+        #expect(item(windows: 1).showsLabel)
+        #expect(item(windows: 2).showsLabel)
+        #expect(!item(windows: 0).showsLabel)
+        #expect(!item(windows: 0, isRunning: false).showsLabel)
     }
 
     @Test(arguments: 0...3)

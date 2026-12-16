@@ -10,5 +10,5 @@
   "assetGroups": {},
   "blobs": {},
   "docs": { "readme": "project/README.md", "sections": [] },
-  "lastChange": {"by": "Claude", "at": "2026-12-16T00:56:39Z", "via": "Claude Code", "note": "창마다 단추를 두는 작업표시줄 단추 합치기 설정(꽉 찼을 때는 합친 뒤 모자라면 레이블 숨김, 넘칠 때 줄이는 순서는 안 함에만), 아이콘 밑 막대, 말줄임 없이 레이블 잘라 내기"}
+  "lastChange": {"by": "Claude", "at": "2026-12-16T01:21:56Z", "via": "Claude Code", "note": "열린 창이 없는 단추는 레이블 없이 아이콘만 그림"}
 }

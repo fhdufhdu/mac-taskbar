@@ -74,6 +74,9 @@ public struct TaskbarItem: Sendable, Equatable, Identifiable {
         self.windowID = windowID
     }
 
+    /// 실행 중이고 열린 창이 있는 단추만 레이블을 그립니다.
+    public var showsLabel: Bool { isRunning && !windows.isEmpty }
+
     /// 번들 ID가 있는 버튼만 고정할 수 있습니다. 번들 ID가 없는 앱의 버튼 ID는 `pid:`로 시작합니다.
     public static func isPinnable(id: String) -> Bool {
         !id.hasPrefix("pid:")

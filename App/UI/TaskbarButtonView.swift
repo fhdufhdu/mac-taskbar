@@ -33,7 +33,7 @@ struct TaskbarButtonView: View {
     private var iconSize: CGFloat { isCompact ? DesignTokens.iconSizeCompact : DesignTokens.iconSize }
     private var minWidth: CGFloat { isCompact ? DesignTokens.buttonMinWidthCompact : DesignTokens.buttonMinWidth }
     private var paddingX: CGFloat { isCompact ? DesignTokens.buttonPaddingXCompact : DesignTokens.buttonPaddingX }
-    private var showsLabel: Bool { labelMode != .hidden && item.isRunning && frame.width > minWidth }
+    private var showsLabel: Bool { labelMode != .hidden && item.showsLabel && frame.width > minWidth }
     /// 작업표시줄에서 종료를 요청한 앱이 아직 끝나지 않았으면 true입니다.
     private var isQuitting: Bool {
         let pids = store.pids(for: item)

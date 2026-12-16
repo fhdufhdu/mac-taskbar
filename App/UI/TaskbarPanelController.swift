@@ -150,9 +150,9 @@ final class TaskbarPanelController {
         }
     }
 
-    /// 실행 중이 아닌 버튼은 레이블을 그리지 않으므로 nil입니다.
+    /// 레이블을 그리지 않는 단추(`showsLabel`이 false)는 nil입니다.
     private func labelWidth(for item: TaskbarItem) -> CGFloat? {
-        guard item.isRunning else { return nil }
+        guard item.showsLabel else { return nil }
         return ceil((item.label as NSString).size(withAttributes: [.font: TaskbarMetrics.captionFont]).width)
     }
 }
