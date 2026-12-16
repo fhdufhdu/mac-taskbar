@@ -122,7 +122,7 @@ struct TaskbarButtonView: View {
                     .foregroundStyle(Theme.swiftUIColor(DesignTokens.textPrimary))
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(width: max(frame.width - 2 * paddingX - iconSize - DesignTokens.space8, 0), alignment: .leading)
                     .clipped()
             }
         }
