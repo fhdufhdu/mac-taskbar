@@ -23,7 +23,7 @@ enum ContextMenuEntries {
     /// 실행 중이 아닌 고정 앱은 앱 이름(열기)과 고정 해제만 보입니다.
     private static func pinnedEntries(_ item: TaskbarItem, store: TaskbarStore) -> [MenuEntry] {
         [
-            .item(MenuItem(title: item.name, leadingImage: store.icon(for: item), action: { AppActions.launch(bundleID: item.id) })),
+            .item(MenuItem(title: item.name, leadingImage: store.icon(for: item), action: { AppActions.launch(bundleID: item.appID) })),
             .item(unpinItem(item, store: store)),
         ]
     }
@@ -57,7 +57,7 @@ enum ContextMenuEntries {
             title: "모든 윈도우 보기", isEnabled: AccessibilityPermission.isGranted, leadingSymbol: "rectangle.3.group",
             action: { AppActions.showAllWindows(infos, pids: pids) })))
         entries.append(.item(MenuItem(title: "가리기", leadingSymbol: "eye.slash", action: { pids.forEach(AppActions.hide) })))
-        if let url = store.appURL(for: item.id) {
+        if let url = store.appURL(for: item.appID) {
             entries.append(.item(MenuItem(title: "Finder에서 보기", leadingSymbol: "folder", action: { AppActions.reveal(url) })))
         }
         entries.append(.separator)
@@ -65,9 +65,9 @@ enum ContextMenuEntries {
         entries.append(.item(MenuItem(title: item.name, leadingImage: store.icon(for: item), action: {
             showMainWindow(pid: infos.first?.pid ?? pids.first, windows: infos)
         })))
-        if TaskbarItem.isPinnable(id: item.id) {
+        if TaskbarItem.isPinnable(id: item.appID) {
             entries.append(.item(item.isPinned ? unpinItem(item, store: store) : MenuItem(
-                title: "작업표시줄에 고정", leadingSymbol: "pin", action: { store.pins.pin(item.id) })))
+                title: "작업표시줄에 고정", leadingSymbol: "pin", action: { store.pins.pin(item.appID) })))
         }
         entries.append(.item(MenuItem(
             title: "종료", leadingSymbol: "xmark", action: { quit(pids, force: false) },
@@ -89,6 +89,6 @@ enum ContextMenuEntries {
     }
 
     private static func unpinItem(_ item: TaskbarItem, store: TaskbarStore) -> MenuItem {
-        MenuItem(title: "작업표시줄에서 고정 해제", leadingSymbol: "pin.slash", action: { store.pins.unpin(item.id) })
+        MenuItem(title: "작업표시줄에서 고정 해제", leadingSymbol: "pin.slash", action: { store.pins.unpin(item.appID) })
     }
 }

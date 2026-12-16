@@ -231,7 +231,7 @@ final class CatOverlayController {
         var tops: [String: CGRect] = [:]
         for (index, item) in model.items.enumerated()
         where layout.buttonFrames.indices.contains(index) && !layout.isButtonClipped(at: index) {
-            tops[item.id] = iconRect(layout.buttonFrames[index])
+            if tops[item.appID] == nil { tops[item.appID] = iconRect(layout.buttonFrames[index]) }
         }
         return CatWorld(
             barWidth: screen.frame.width, floorY: Self.floorY, iconTops: tops,

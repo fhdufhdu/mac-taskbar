@@ -82,11 +82,11 @@ struct TaskbarButtonView: View {
         .accessibilityAction { onActivate() }
         .accessibilityAction(.showMenu) { onContextMenu() }
         .accessibilityActions {
-            if store.canMovePinned(item.id, by: -1) {
-                Button("왼쪽으로 이동") { store.movePinned(item.id, by: -1) }
+            if store.canMovePinned(item.appID, by: -1) {
+                Button("왼쪽으로 이동") { store.movePinned(item.appID, by: -1) }
             }
-            if store.canMovePinned(item.id, by: 1) {
-                Button("오른쪽으로 이동") { store.movePinned(item.id, by: 1) }
+            if store.canMovePinned(item.appID, by: 1) {
+                Button("오른쪽으로 이동") { store.movePinned(item.appID, by: 1) }
             }
         }
     }

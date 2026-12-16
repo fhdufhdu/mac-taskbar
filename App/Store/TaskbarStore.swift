@@ -19,6 +19,8 @@ final class TaskbarStore {
     /// 접근성 표시 설정이 바뀔 때마다 올라갑니다. 뷰가 읽어 두면 설정이 바뀔 때 다시 그려집니다.
     private(set) var accessibilityRevision = 0
     private var snapshots: [AppSnapshot] = []
+    /// 앱 버튼 ID별 창 ID를 처음 보인 순서로 쌓은 목록입니다. 창마다 단추를 나눌 때 같은 앱 안의 순서가 됩니다. 사라진 창은 빠집니다.
+    private(set) var windowOrder: [String: [String]] = [:]
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let appsMonitor = RunningAppsMonitor()
@@ -125,9 +127,14 @@ final class TaskbarStore {
             pinnedNames: names(forPinsNotIn: snapshots))
     }
 
-    /// 버튼에 보이는 창을 손쉬운 사용 정보와 함께 돌려줍니다. 순서는 버튼의 창 목록을 따릅니다.
+    /// 창 단추가 속한 앱 단추입니다. 앱 단추는 자기 자신입니다.
+    func appItem(for button: TaskbarItem, on screen: NSScreen) -> TaskbarItem? {
+        items(for: screen).first { $0.id == button.appID }
+    }
+
+    /// 버튼이 속한 앱의 창을 손쉬운 사용 정보와 함께 돌려줍니다. 순서는 앱 버튼의 창 목록을 따릅니다.
     func windowInfos(for item: TaskbarItem, on screen: NSScreen) -> [WindowInfo] {
-        let shown = items(for: screen).first { $0.id == item.id }?.windows ?? []
+        let shown = appItem(for: item, on: screen)?.windows ?? []
         let infos = Dictionary(
             pids(for: item).flatMap { windowsMonitor.windows(pid: $0) }.map { ($0.id, $0) },
             uniquingKeysWith: { first, _ in first })
@@ -136,7 +143,7 @@ final class TaskbarStore {
 
     /// 버튼을 왼쪽 클릭했을 때의 동작을 지금 상태로 정해 실행합니다.
     func click(_ item: TaskbarItem) {
-        onItemClick?(item.id)
+        onItemClick?(item.appID)
         let pids = pids(for: item)
         QuittingApps.shared.unmark(pids)
         let allWindows = pids.flatMap { windowsMonitor.windows(pid: $0) }
@@ -151,7 +158,7 @@ final class TaskbarStore {
         default: break
         }
         switch action {
-        case .launch: AppActions.launch(bundleID: item.id)
+        case .launch: AppActions.launch(bundleID: item.appID)
         case .unhide: AppActions.unhide(pids: pids)
         case .reopen: pids.first.map(AppActions.reopen)
         case .raise(let id): window(id).map(AppActions.raise)
@@ -175,7 +182,8 @@ final class TaskbarStore {
             id: item.id, name: item.name, label: item.label, isPinned: item.isPinned,
             isRunning: !pids.isEmpty,
             isFrontmost: pids.contains { NSRunningApplication(processIdentifier: $0)?.isActive == true },
-            windows: windows, badge: item.badge, needsAttention: item.needsAttention)
+            windows: windows, badge: item.badge, needsAttention: item.needsAttention,
+            appID: item.appID, windowID: item.windowID)
     }
 
     /// 튀어 오르는 Dock 항목 가운데, 실행을 마쳤고 맨 앞이 아닌 앱을 주의 요청으로 기록합니다.
@@ -197,12 +205,12 @@ final class TaskbarStore {
         Set(runningApps.map { $0.bundleIdentifier ?? "pid:\($0.pid)" })
     }
 
-    /// 버튼에 속한 실행 중인 프로세스입니다.
+    /// 버튼이 속한 앱의 실행 중인 프로세스입니다.
     func pids(for item: TaskbarItem) -> [Int32] {
-        if item.id.hasPrefix("pid:"), let pid = Int32(item.id.dropFirst(4)) {
+        if item.appID.hasPrefix("pid:"), let pid = Int32(item.appID.dropFirst(4)) {
             return runningApps.contains { $0.pid == pid } ? [pid] : []
         }
-        return runningApps.filter { $0.bundleIdentifier == item.id }.map(\.pid)
+        return runningApps.filter { $0.bundleIdentifier == item.appID }.map(\.pid)
     }
 
     /// 버튼에 속한 모든 프로세스의 창입니다. 화면 설정과 상관없이 보관한 값 전체입니다.
@@ -211,9 +219,9 @@ final class TaskbarStore {
     }
 
     func icon(for item: TaskbarItem) -> NSImage {
-        if let cached = icons[item.id] { return cached }
-        let icon = NSWorkspace.shared.icon(forFile: appURL(for: item.id)?.path ?? "")
-        icons[item.id] = icon
+        if let cached = icons[item.appID] { return cached }
+        let icon = NSWorkspace.shared.icon(forFile: appURL(for: item.appID)?.path ?? "")
+        icons[item.appID] = icon
         return icon
     }
 
@@ -232,6 +240,20 @@ final class TaskbarStore {
                 })
         }
         if !Self.sameSnapshots(updated, snapshots) { snapshots = updated }
+
+        var current: [String: [String]] = [:]
+        for app in updated {
+            let appID = app.bundleID ?? app.pid.map { "pid:\($0)" } ?? "name:\(app.name)"
+            current[appID, default: []].append(contentsOf: app.windows.map(\.id))
+        }
+        var order: [String: [String]] = [:]
+        for (appID, ids) in current {
+            var seen = Set<String>()
+            let alive = Set(ids)
+            let kept = (windowOrder[appID] ?? []).filter { alive.contains($0) && seen.insert($0).inserted }
+            order[appID] = kept + ids.filter { seen.insert($0).inserted }
+        }
+        if order != windowOrder { windowOrder = order }
     }
 
     private static func sameSnapshots(_ lhs: [AppSnapshot], _ rhs: [AppSnapshot]) -> Bool {

@@ -17,6 +17,8 @@ final class TaskbarPanelController {
     private var models: [CGDirectDisplayID: ScreenModel] = [:]
     /// 화면별 직전 크기 등급입니다. 관찰 대상이 아니므로 `refresh()`가 스스로를 다시 부르지 않습니다.
     private var sizeClasses: [CGDirectDisplayID: SizeClass] = [:]
+    /// 화면별 직전 단추 합침 결정입니다. `sizeClasses`처럼 관찰 대상이 아닙니다.
+    private var combinedScreens: [CGDirectDisplayID: Bool] = [:]
     private var reservations: [CGDirectDisplayID: CGFloat] = [:]
     private var screenObserver: (any NSObjectProtocol)?
 
@@ -54,6 +56,7 @@ final class TaskbarPanelController {
             panels[id]?.close()
             panels[id] = nil
             sizeClasses[id] = nil
+            combinedScreens[id] = nil
             models[id] = nil
             reservations[id] = nil
         }
@@ -105,14 +108,26 @@ final class TaskbarPanelController {
         var heights: [CGDirectDisplayID: CGFloat] = [:]
         for screen in NSScreen.screens {
             guard let id = screen.displayID, let panel = panels[id], let model = models[id] else { continue }
-            let items = store.items(for: screen)
+            let combinedItems = store.items(for: screen)
+            let splitItems = TaskbarItems.splitByWindow(combinedItems, windowOrder: store.windowOrder)
+            let previousClass = sizeClasses[id] ?? .regular
+            let isCombined = CombineDecision.shouldCombine(
+                mode: store.settings.settings.combineButtons,
+                splitWidth: TaskbarLayout.fullWidth(
+                    labelWidths: splitItems.map(labelWidth), pinnedCount: splitItems.filter(\.isPinned).count,
+                    showLabels: true, sizeClass: previousClass),
+                available: TaskbarLayout.availableWidth(barWidth: screen.frame.width, sizeClass: previousClass),
+                previouslyCombined: combinedScreens[id] ?? false,
+                margin: previousClass == .compact ? DesignTokens.buttonMinWidthCompact : DesignTokens.buttonMinWidth)
+            combinedScreens[id] = isCombined
+            let items = isCombined ? combinedItems : splitItems
             let result = TaskbarLayout.layout(LayoutInput(
                 barWidth: screen.frame.width,
                 labelWidths: items.map(labelWidth),
                 settings: store.settings.settings,
-                previousSizeClass: sizeClasses[id] ?? .regular,
+                previousSizeClass: previousClass,
                 pinnedCount: items.filter(\.isPinned).count,
-                showLabels: store.settings.settings.combineButtons != .always))
+                showLabels: !isCombined))
             sizeClasses[id] = result.sizeClass
             model.apply(items: items, layout: result, runningIDs: store.runningItemIDs)
             let frame = NSRect(x: screen.frame.minX, y: screen.frame.minY, width: screen.frame.width,
