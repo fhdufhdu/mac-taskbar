@@ -64,7 +64,7 @@
   line-height: 16px;
   white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
+  text-overflow: clip;
   min-width: 0;
 }
 /* 카드는 1px 테두리와 그 안쪽 채움입니다. 채움을 padding-box로 잘라 테두리가 막대 배경 위에 놓입니다. */
@@ -132,6 +132,8 @@
   background: var(--indicator-rest);
   transition: width 167ms ease-out, background-color 167ms ease-out;
 }
+/* 레이블이 있으면 막대는 아이콘 가운데 아래에 놓입니다. */
+.tb-btn:not(.icon-only) .tb-ind { left: calc(var(--button-padding-x) + var(--icon-size) / 2); }
 .tb-btn.is-active .tb-ind { width: var(--indicator-width-active); background: var(--accent); }
 
 /* Badge */
