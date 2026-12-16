@@ -245,10 +245,11 @@ private struct DelayField: View {
     @State private var text = ""
     @FocusState private var focused: Bool
 
-    /// 입력한 숫자를 저장하고, 칸에도 맞춘 값을 보여 줍니다. Int 범위를 넘는 숫자는 상한으로 봅니다.
+    /// 입력한 숫자가 지금 값과 다를 때만 저장하고, 칸에도 맞춘 값을 보여 줍니다. Int 범위를 넘는 숫자는 상한으로 봅니다.
     private func commit() {
         if !text.isEmpty {
-            value = Int(text) ?? TaskbarSettings.previewDelayRange.upperBound
+            let entered = Int(text) ?? TaskbarSettings.previewDelayRange.upperBound
+            if entered != value { value = entered }
         }
         text = String(value)
     }

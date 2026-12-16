@@ -9,7 +9,10 @@ final class SettingsStore {
     private let defaults: UserDefaults
 
     var settings: TaskbarSettings {
-        didSet { save() }
+        didSet {
+            guard settings != oldValue else { return }
+            save()
+        }
     }
 
     init(defaults: UserDefaults = .standard) {
