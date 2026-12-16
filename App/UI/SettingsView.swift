@@ -50,7 +50,11 @@ struct SettingsView: View {
                     Text("왼쪽").tag(Alignment.leading)
                     Text("가운데").tag(Alignment.center)
                 }
-                Toggle("창 제목 표시", isOn: $store.settings.showLabels)
+                Picker("작업표시줄 단추 합치기", selection: $store.settings.combineButtons) {
+                    Text("항상").tag(CombineButtons.always)
+                    Text("작업표시줄이 꽉 찼을 때").tag(CombineButtons.whenFull)
+                    Text("안 함").tag(CombineButtons.never)
+                }
                 Picker("작은 단추", selection: $store.settings.smallButtons) {
                     Text("안 함").tag(SmallButtons.never)
                     Text("작업표시줄이 가득 찼을 때").tag(SmallButtons.whenFull)

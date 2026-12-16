@@ -137,6 +137,12 @@ struct SplitByWindowTests {
         TaskbarItems.splitByWindow(items, windowOrder: order)
     }
 
+    @Test func duplicateWindowOrderEntriesDoNotCrash() {
+        let result = split(
+            [item("a", windows: [win("1", "첫째"), win("2", "둘째")])], order: ["a": ["2", "1", "2"]])
+        #expect(result.map(\.id) == ["a#2", "a#1"])
+    }
+
     @Test func splitsRunningAppPerWindow() {
         let result = split([item("a", windows: [win("1", "첫째"), win("2", "둘째")]), item("b", windows: [win("3", "셋째")])])
         #expect(result.map(\.id) == ["a#1", "a#2", "b#3"])

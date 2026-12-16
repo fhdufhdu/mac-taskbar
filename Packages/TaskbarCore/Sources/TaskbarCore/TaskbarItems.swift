@@ -148,7 +148,7 @@ public enum TaskbarItems {
     public static func splitByWindow(_ items: [TaskbarItem], windowOrder: [String: [String]]) -> [TaskbarItem] {
         items.flatMap { item -> [TaskbarItem] in
             guard item.isRunning, !item.windows.isEmpty else { return [item] }
-            let rank = Dictionary(uniqueKeysWithValues: (windowOrder[item.id] ?? []).enumerated().map { ($1, $0) })
+            let rank = Dictionary((windowOrder[item.id] ?? []).enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
             let ordered = item.windows.enumerated()
                 .sorted { (rank[$0.element.id] ?? Int.max, $0.offset) < (rank[$1.element.id] ?? Int.max, $1.offset) }
                 .map(\.element)

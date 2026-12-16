@@ -19,19 +19,19 @@ public struct LayoutInput: Sendable {
     public var previousSizeClass: SizeClass
     /// 앞쪽 `pinnedCount`개 버튼이 고정 앱이다. 버튼 수보다 크면 전부 고정으로 본다.
     public var pinnedCount: Int
-    /// 맨 앞 앱 버튼의 인덱스다. 레이블을 줄여야 할 때 이 버튼은 되도록 줄이지 않는다.
-    public var focusedIndex: Int?
+    /// 버튼에 레이블을 그리는지 여부다. false면 모든 버튼이 아이콘 폭이다.
+    public var showLabels: Bool
 
     public init(
         barWidth: CGFloat, labelWidths: [CGFloat?], settings: TaskbarSettings, previousSizeClass: SizeClass,
-        pinnedCount: Int = 0, focusedIndex: Int? = nil
+        pinnedCount: Int = 0, showLabels: Bool = true
     ) {
         self.barWidth = barWidth
         self.labelWidths = labelWidths
         self.settings = settings
         self.previousSizeClass = previousSizeClass
         self.pinnedCount = pinnedCount
-        self.focusedIndex = focusedIndex
+        self.showLabels = showLabels
     }
 }
 
@@ -103,15 +103,33 @@ public enum TaskbarLayout {
         pinned > 0 && pinned < count
     }
 
+    private static func metrics(for sizeClass: SizeClass) -> Metrics {
+        sizeClass == .regular ? .regular : .compact
+    }
+
     /// 앱 버튼 묶음(버튼, 간격, 고정 구분선)이 쓸 수 있는 최대 폭이다. 휴지통과 그 앞 구분선, 왼쪽 여백, 오른쪽 `trailingInset`을 뺀다.
     private static func appAreaWidth(barWidth: CGFloat, metrics: Metrics) -> CGFloat {
         barWidth - DesignTokens.space12 - trailingInset - dividerSpan - metrics.minWidth
     }
 
+    /// 버튼을 전체 레이블 폭으로 그릴 때 앱 버튼 묶음(버튼, 간격, 고정 구분선)이 차지하는 폭이다.
+    public static func fullWidth(
+        labelWidths: [CGFloat?], pinnedCount: Int, showLabels: Bool, sizeClass: SizeClass
+    ) -> CGFloat {
+        let widths = fullWidths(labelWidths, showLabels: showLabels, metrics: metrics(for: sizeClass))
+        let pinned = min(max(pinnedCount, 0), widths.count)
+        return totalWidth(widths, pinDivider: hasPinDivider(count: widths.count, pinned: pinned))
+    }
+
+    /// 레이아웃이 앱 버튼 묶음에 내주는 폭이다.
+    public static func availableWidth(barWidth: CGFloat, sizeClass: SizeClass) -> CGFloat {
+        appAreaWidth(barWidth: barWidth, metrics: metrics(for: sizeClass))
+    }
+
     public static func layout(_ input: LayoutInput) -> LayoutResult {
         let settings = input.settings
         let regular = Metrics.regular
-        let showLabels = settings.showLabels
+        let showLabels = input.showLabels
         let count = input.labelWidths.count
         let pinnedCount = pinned(input)
         let pinDivider = hasPinDivider(count: count, pinned: pinnedCount)
@@ -123,15 +141,16 @@ public enum TaskbarLayout {
         case .always:
             sizeClass = .compact
         case .whenFull:
-            let fullWidth = totalWidth(
-                fullWidths(input.labelWidths, showLabels: showLabels, metrics: regular), pinDivider: pinDivider)
-            let available = appAreaWidth(barWidth: input.barWidth, metrics: regular)
+            let full = fullWidth(
+                labelWidths: input.labelWidths, pinnedCount: input.pinnedCount, showLabels: showLabels,
+                sizeClass: .regular)
+            let available = availableWidth(barWidth: input.barWidth, sizeClass: .regular)
             let margin = input.previousSizeClass == .compact ? regular.minWidth : 0
-            sizeClass = fullWidth + margin <= available ? .regular : .compact
+            sizeClass = full + margin <= available ? .regular : .compact
         }
 
-        let metrics = sizeClass == .regular ? Metrics.regular : Metrics.compact
-        let available = appAreaWidth(barWidth: input.barWidth, metrics: metrics)
+        let metrics = metrics(for: sizeClass)
+        let available = availableWidth(barWidth: input.barWidth, sizeClass: sizeClass)
 
         let full = fullWidths(input.labelWidths, showLabels: showLabels, metrics: metrics)
         let spacing = spacingWidth(count: count, pinDivider: pinDivider)
@@ -144,7 +163,7 @@ public enum TaskbarLayout {
                 widths = full.map { _ in metrics.minWidth }
                 labelMode = .hidden
             } else {
-                widths = truncate(full, floor: metrics.minWidth, target: available - spacing, focused: input.focusedIndex)
+                widths = truncate(full, floor: metrics.minWidth, target: available - spacing)
                 labelMode = .truncated
             }
         }
@@ -211,20 +230,11 @@ public enum TaskbarLayout {
         widths.reduce(0, +) + spacingWidth(count: widths.count, pinDivider: pinDivider)
     }
 
-    /// 버튼 폭의 합이 `target`이 되게 줄인다. 맨 앞 버튼(`focused`)은 원래 폭을 지키고,
-    /// 나머지는 넓은 버튼부터 깎아 줄어든 버튼끼리 같은 폭이 되게 한다. 그 폭은 `floor` 밑으로 내려가지 않으며,
-    /// 나머지가 모두 `floor`여도 모자라면 맨 앞 버튼을 남은 폭까지 줄인다.
-    private static func truncate(_ full: [CGFloat], floor: CGFloat, target: CGFloat, focused: Int?) -> [CGFloat] {
-        let focused = focused.flatMap { full.indices.contains($0) ? $0 : nil }
-        let others = full.indices.filter { $0 != focused }.map { full[$0] }
-        let focusedFull = focused.map { full[$0] } ?? 0
-        let cap = max(equalCap(others, target: target - focusedFull), floor)
-        var widths = full.map { min($0, cap) }
-        if let focused {
-            let othersWidth = full.indices.filter { $0 != focused }.reduce(0) { $0 + widths[$1] }
-            widths[focused] = max(min(focusedFull, target - othersWidth), min(focusedFull, floor))
-        }
-        return widths
+    /// 버튼 폭의 합이 `target`이 되게 줄인다. 넓은 버튼부터 깎아 줄어든 버튼끼리 같은 폭이 되게 하며,
+    /// 그 폭은 `floor` 밑으로 내려가지 않는다.
+    private static func truncate(_ full: [CGFloat], floor: CGFloat, target: CGFloat) -> [CGFloat] {
+        let cap = max(equalCap(full, target: target), floor)
+        return full.map { min($0, cap) }
     }
 
     /// `min(폭, cap)`의 합이 `target`이 되는 `cap`이다. 모든 폭을 그대로 둬도 `target` 이하면 가장 큰 폭이다.

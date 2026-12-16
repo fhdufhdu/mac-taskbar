@@ -15,6 +15,11 @@ public enum AppearanceMode: String, Codable, Sendable {
     case system, light, dark
 }
 
+/// 같은 앱의 창 단추를 앱 단추 하나로 합치는 시점이다.
+public enum CombineButtons: String, Codable, Sendable {
+    case always, whenFull, never
+}
+
 /// 우클릭 메뉴나 미리보기의 모양이다. `taskbar`면 작업표시줄과 같은 모양을 따른다.
 public enum FlyoutAppearance: String, Codable, Sendable {
     case taskbar, light, dark
@@ -25,7 +30,7 @@ public struct TaskbarSettings: Codable, Equatable, Sendable {
     public var hideDock: Bool
     public var showOnlyOwnScreenWindows: Bool
     public var alignment: Alignment
-    public var showLabels: Bool
+    public var combineButtons: CombineButtons
     public var smallButtons: SmallButtons
     /// 미리보기를 열기까지 포인터를 올려 두는 시간(밀리초)이다. `previewDelayRange` 안으로 맞춘다.
     public var previewDelayMs: Int {
@@ -63,6 +68,11 @@ public struct TaskbarSettings: Codable, Equatable, Sendable {
         didSet { catDisplays = Self.deduplicated(catDisplays) }
     }
 
+    /// 이전 버전이 저장한 키다. `showLabels`가 false였으면 `.always`로 옮긴다.
+    private enum LegacyKeys: String, CodingKey {
+        case showLabels
+    }
+
     public static let previewDelayRange = 0...2000
     public static let catCountRange = 1...5
     public static let defaultCatCount = 2
@@ -92,7 +102,7 @@ public struct TaskbarSettings: Codable, Equatable, Sendable {
         hideDock: Bool = false,
         showOnlyOwnScreenWindows: Bool = false,
         alignment: Alignment = .leading,
-        showLabels: Bool = true,
+        combineButtons: CombineButtons = .never,
         smallButtons: SmallButtons = .never,
         previewDelayMs: Int = TaskbarSettings.defaultPreviewDelayMs,
         previewCloseDelayMs: Int = TaskbarSettings.defaultPreviewCloseDelayMs,
@@ -111,7 +121,7 @@ public struct TaskbarSettings: Codable, Equatable, Sendable {
         self.hideDock = hideDock
         self.showOnlyOwnScreenWindows = showOnlyOwnScreenWindows
         self.alignment = alignment
-        self.showLabels = showLabels
+        self.combineButtons = combineButtons
         self.smallButtons = smallButtons
         self.previewDelayMs = Self.clampedDelay(previewDelayMs)
         self.previewCloseDelayMs = Self.clampedDelay(previewCloseDelayMs)
@@ -135,7 +145,14 @@ public struct TaskbarSettings: Codable, Equatable, Sendable {
         showOnlyOwnScreenWindows = try container.decodeIfPresent(Bool.self, forKey: .showOnlyOwnScreenWindows)
             ?? defaults.showOnlyOwnScreenWindows
         alignment = try container.decodeIfPresent(Alignment.self, forKey: .alignment) ?? defaults.alignment
-        showLabels = try container.decodeIfPresent(Bool.self, forKey: .showLabels) ?? defaults.showLabels
+        if let stored = try? container.decodeIfPresent(CombineButtons.self, forKey: .combineButtons) {
+            combineButtons = stored
+        } else if let legacyShowLabels = try? decoder.container(keyedBy: LegacyKeys.self)
+            .decodeIfPresent(Bool.self, forKey: .showLabels) {
+            combineButtons = legacyShowLabels ? .never : .always
+        } else {
+            combineButtons = defaults.combineButtons
+        }
         smallButtons = try container.decodeIfPresent(SmallButtons.self, forKey: .smallButtons) ?? defaults.smallButtons
         previewDelayMs = Self.clampedDelay(
             try container.decodeIfPresent(Int.self, forKey: .previewDelayMs) ?? defaults.previewDelayMs)

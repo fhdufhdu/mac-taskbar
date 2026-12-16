@@ -7,7 +7,7 @@ import Testing
     #expect(settings.hideDock == false)
     #expect(settings.showOnlyOwnScreenWindows == false)
     #expect(settings.alignment == .leading)
-    #expect(settings.showLabels == true)
+    #expect(settings.combineButtons == .never)
     #expect(settings.smallButtons == .never)
     #expect(settings.previewDelayMs == 500)
     #expect(settings.previewCloseDelayMs == 300)
@@ -17,10 +17,40 @@ import Testing
 @Test func roundTrip() throws {
     let settings = TaskbarSettings(
         hideDock: true, showOnlyOwnScreenWindows: true, alignment: .center,
-        showLabels: false, smallButtons: .always, previewDelayMs: 1200,
+        combineButtons: .always, smallButtons: .always, previewDelayMs: 1200,
         previewCloseDelayMs: 750, appearance: .dark)
     let data = try JSONEncoder().encode(settings)
     #expect(try JSONDecoder().decode(TaskbarSettings.self, from: data) == settings)
+}
+
+@Test func combineDefaultsToNever() throws {
+    #expect(TaskbarSettings().combineButtons == .never)
+    let decoded = try JSONDecoder().decode(TaskbarSettings.self, from: Data("{}".utf8))
+    #expect(decoded.combineButtons == .never)
+}
+
+@Test func legacyShowLabelsFalseMapsToAlways() throws {
+    let decoded = try JSONDecoder().decode(TaskbarSettings.self, from: Data(#"{"showLabels":false}"#.utf8))
+    #expect(decoded.combineButtons == .always)
+}
+
+@Test func legacyShowLabelsTrueMapsToNever() throws {
+    let decoded = try JSONDecoder().decode(TaskbarSettings.self, from: Data(#"{"showLabels":true}"#.utf8))
+    #expect(decoded.combineButtons == .never)
+}
+
+@Test func newKeyWinsOverLegacy() throws {
+    let decoded = try JSONDecoder().decode(
+        TaskbarSettings.self, from: Data(#"{"showLabels":false,"combineButtons":"never"}"#.utf8))
+    #expect(decoded.combineButtons == .never)
+}
+
+@Test func combineButtonsEncodesWithoutLegacyKey() throws {
+    let data = try JSONEncoder().encode(TaskbarSettings(combineButtons: .whenFull))
+    let json = String(decoding: data, as: UTF8.self)
+    #expect(json.contains(#""combineButtons":"whenFull""#))
+    #expect(!json.contains("showLabels"))
+    #expect(try JSONDecoder().decode(TaskbarSettings.self, from: data).combineButtons == .whenFull)
 }
 
 @Test func decodesMissingKeys() throws {

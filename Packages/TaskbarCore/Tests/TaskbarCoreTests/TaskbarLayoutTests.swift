@@ -9,11 +9,11 @@ private func input(
     settings: TaskbarSettings = TaskbarSettings(),
     previous: SizeClass = .regular,
     pinned: Int = 0,
-    focused: Int? = nil
+    showLabels: Bool = true
 ) -> LayoutInput {
     LayoutInput(
         barWidth: barWidth, labelWidths: labels, settings: settings, previousSizeClass: previous, pinnedCount: pinned,
-        focusedIndex: focused)
+        showLabels: showLabels)
 }
 
 /// 앱 영역 폭이 1123이 되는 막대 폭입니다: 1208 - 왼쪽 여백 12 - 오른쪽 `trailingInset` 24 - 휴지통 구분선 9 - 휴지통 40.
@@ -75,7 +75,7 @@ private let wideBar: CGFloat = 1208
 
 @Test func labelHiddenSetting() {
     let result = TaskbarLayout.layout(
-        input(labels: [60, nil, 60], settings: TaskbarSettings(showLabels: false)))
+        input(labels: [60, nil, 60], showLabels: false))
     #expect(result.labelMode == .hidden)
     #expect(result.buttonFrames.map(\.width) == [40, 40, 40])
 }
@@ -178,28 +178,23 @@ private let wideBar: CGFloat = 1208
     #expect(result.buttonFrames[1...].allSatisfy { abs($0.width - expected) < 0.001 })
 }
 
-@Test func focusedButtonKeepsFullWidth() {
-    // 12개 중 3번이 맨 앞: 3번은 112 그대로, 나머지 11개 = (1123 - 44 - 112) / 11
-    let result = TaskbarLayout.layout(input(barWidth: wideBar, labels: Array(repeating: 60, count: 12), focused: 3))
-    #expect(abs(result.buttonFrames[3].width - 112) < 0.001)
-    let expected: CGFloat = (1123 - 44 - 112) / 11
-    #expect(result.buttonFrames.enumerated().filter { $0.offset != 3 }.allSatisfy { abs($0.element.width - expected) < 0.001 })
-    let total = result.buttonFrames.last!.maxX - result.buttonFrames.first!.minX
-    #expect(abs(total - 1123) < 0.001)
+@Test func frontmostButtonIsNotWider() {
+    // 맨 앞 버튼이어도 예외 없이 12개가 모두 같은 폭이다.
+    let result = TaskbarLayout.layout(input(barWidth: wideBar, labels: Array(repeating: 60, count: 12)))
+    let expected: CGFloat = (1123 - 44) / 12
+    #expect(result.buttonFrames.allSatisfy { abs($0.width - expected) < 0.001 })
 }
 
-@Test func focusedButtonShrinksOnlyWhenOthersAtFloor() {
-    // 24개: 나머지 23개가 40이면 23 * 40 + 23 * 4 = 1012, 맨 앞 버튼 = 1123 - 1012 = 111
-    let result = TaskbarLayout.layout(input(barWidth: wideBar, labels: Array(repeating: 60, count: 24), focused: 0))
-    #expect(result.labelMode == .truncated)
-    #expect(abs(result.buttonFrames[0].width - 111) < 0.001)
-    #expect(result.buttonFrames.dropFirst().allSatisfy { abs($0.width - 40) < 0.001 })
-}
-
-@Test func focusedButtonIgnoredWhenLabelsFit() {
-    let result = TaskbarLayout.layout(input(labels: [60, 60], focused: 1))
-    #expect(result.labelMode == .full)
-    #expect(result.buttonFrames.allSatisfy { abs($0.width - 112) < 0.001 })
+@Test func fullWidthAndAvailableWidthMatchLayout() {
+    let labels: [CGFloat?] = [60, nil, 60, 60]
+    let full = TaskbarLayout.fullWidth(labelWidths: labels, pinnedCount: 2, showLabels: true, sizeClass: .regular)
+    // 112 + 40 + 112 + 112 + 간격 3 * 4 - 고정 구분선(구분선 폭 대신 간격) 보정
+    #expect(abs(full - (112 + 40 + 112 + 112 + 3 * 4 + (TaskbarLayout.dividerSpan - TaskbarLayout.buttonGap))) < 0.001)
+    let layout = TaskbarLayout.layout(input(labels: labels, pinned: 2))
+    #expect(abs((layout.buttonFrames.last!.maxX - layout.buttonFrames.first!.minX) - full) < 0.001)
+    #expect(TaskbarLayout.availableWidth(barWidth: wideBar, sizeClass: .regular) == 1123)
+    let hidden = TaskbarLayout.fullWidth(labelWidths: labels, pinnedCount: 0, showLabels: false, sizeClass: .regular)
+    #expect(abs(hidden - (4 * 40 + 3 * 4)) < 0.001)
 }
 
 @Test func hidesWhenStillOverflowing() {
