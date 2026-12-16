@@ -68,7 +68,7 @@ public struct TaskbarSettings: Codable, Equatable, Sendable {
         didSet { catDisplays = Self.deduplicated(catDisplays) }
     }
 
-    /// 이전 버전이 저장한 키다. `showLabels`가 false였으면 `.always`로 옮긴다.
+    /// 이전 버전이 저장한 키다. `showLabels`가 false였으면 `.always`로, true였으면 `.never`로 옮긴다.
     private enum LegacyKeys: String, CodingKey {
         case showLabels
     }

@@ -122,23 +122,21 @@ final class TaskbarPanelController {
                     labelWidths: items.map(labelWidth), pinnedCount: items.filter(\.isPinned).count,
                     showLabels: true, sizeClass: previousClass)
             }
-            let isCombined = CombineDecision.shouldCombine(
-                mode: mode, splitWidth: fullWidth(splitItems), available: available,
-                previouslyCombined: combinedScreens[id] ?? false, margin: margin)
-            combinedScreens[id] = isCombined
-            // 합친 목록이 레이블을 단 채로 다 들어가면 레이블을 남기고, 아니면 숨깁니다. 항상은 늘 숨깁니다.
-            let hidesLabels = isCombined && (mode == .always || CombineDecision.shouldCombine(
-                mode: .whenFull, splitWidth: fullWidth(combinedItems), available: available,
-                previouslyCombined: labelsHiddenScreens[id] ?? false, margin: margin))
-            labelsHiddenScreens[id] = hidesLabels
-            let items = isCombined ? combinedItems : splitItems
+            let decision = CombineDecision.decide(
+                mode: mode, splitWidth: fullWidth(splitItems), combinedWidth: fullWidth(combinedItems),
+                available: available,
+                previous: .init(combine: combinedScreens[id] ?? false, hideLabels: labelsHiddenScreens[id] ?? false),
+                margin: margin)
+            combinedScreens[id] = decision.combine
+            labelsHiddenScreens[id] = decision.hideLabels
+            let items = decision.combine ? combinedItems : splitItems
             let result = TaskbarLayout.layout(LayoutInput(
                 barWidth: screen.frame.width,
                 labelWidths: items.map(labelWidth),
                 settings: store.settings.settings,
                 previousSizeClass: previousClass,
                 pinnedCount: items.filter(\.isPinned).count,
-                showLabels: !hidesLabels))
+                showLabels: !decision.hideLabels))
             sizeClasses[id] = result.sizeClass
             model.apply(items: items, layout: result, runningIDs: store.runningItemIDs)
             let frame = NSRect(x: screen.frame.minX, y: screen.frame.minY, width: screen.frame.width,
