@@ -214,6 +214,12 @@ final class WindowsMonitor {
         kAXTitleAttribute, kAXSubroleAttribute, kAXMinimizedAttribute, kAXMainAttribute, kAXPositionAttribute, kAXSizeAttribute,
     ]
 
+    /// 창 서버 레이어를 읽습니다. 창이 없으면 nil입니다.
+    private nonisolated static func layer(of windowNumber: CGWindowID) -> Int? {
+        let info = CGWindowListCopyWindowInfo(.optionIncludingWindow, windowNumber) as? [[String: Any]]
+        return info?.first?[kCGWindowLayer as String] as? Int
+    }
+
     private nonisolated static func readWindows(in apps: [RunningApp], primaryScreenHeight: Double) -> [WindowInfo] {
         apps.flatMap { app in
             let application = AXElement(application: app.pid)
@@ -222,7 +228,9 @@ final class WindowsMonitor {
                 let read = element.attributes(Self.readAttributes)
                 let title: String = read?.value(kAXTitleAttribute) ?? ""
                 let subrole: String? = read?.value(kAXSubroleAttribute)
-                guard WindowFilter.isListed(bundleID: app.bundleIdentifier, subrole: subrole, title: title) else {
+                let windowNumber = element.windowNumber
+                let layer = subrole == kAXDialogSubrole ? windowNumber.flatMap(Self.layer(of:)) : nil
+                guard WindowFilter.isListed(bundleID: app.bundleIdentifier, subrole: subrole, title: title, layer: layer) else {
                     if !WindowFilter.isListedSubrole(subrole) { Self.logSubroleExclusion(bundleID: app.bundleIdentifier, subrole: subrole) }
                     return nil
                 }
@@ -233,7 +241,7 @@ final class WindowsMonitor {
                     isMain: read?.value(kAXMainAttribute) == true,
                     frame: read?.frame.map { ScreenCoordinates.flipped($0, primaryScreenHeight: primaryScreenHeight) },
                     isFocused: focused.map { CFEqual($0.raw, element.raw) } ?? false,
-                    windowNumber: element.windowNumber)
+                    windowNumber: windowNumber)
             }
         }
     }

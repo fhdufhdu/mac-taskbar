@@ -32,4 +32,15 @@ struct WindowFilterTests {
     @Test func untitledWindowsOfOtherAppsAreListed() {
         #expect(WindowFilter.isListed(bundleID: "com.example.app", subrole: "AXStandardWindow", title: ""))
     }
+
+    @Test func floatingLayerDialogIsHidden() {
+        #expect(!WindowFilter.isListed(bundleID: "com.example.app", subrole: "AXDialog", title: "", layer: 3))
+    }
+
+    @Test func dialogsOnOtherLayersAndFloatingWindowsAreListed() {
+        #expect(WindowFilter.isListed(bundleID: "com.example.app", subrole: "AXDialog", title: "", layer: 0))
+        #expect(WindowFilter.isListed(bundleID: "com.example.app", subrole: "AXDialog", title: "", layer: 8))
+        #expect(WindowFilter.isListed(bundleID: "com.example.app", subrole: "AXDialog", title: "", layer: nil))
+        #expect(WindowFilter.isListed(bundleID: "com.example.app", subrole: "AXFloatingWindow", title: "", layer: 3))
+    }
 }
