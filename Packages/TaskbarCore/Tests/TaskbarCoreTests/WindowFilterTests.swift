@@ -1,3 +1,4 @@
+import CoreGraphics
 import Testing
 @testable import TaskbarCore
 
@@ -33,14 +34,15 @@ struct WindowFilterTests {
         #expect(WindowFilter.isListed(bundleID: "com.example.app", subrole: "AXStandardWindow", title: ""))
     }
 
-    @Test func floatingLayerDialogIsHidden() {
-        #expect(!WindowFilter.isListed(bundleID: "com.example.app", subrole: "AXDialog", title: "", layer: 3))
+    @Test func smallUntitledDialogIsHidden() {
+        #expect(!WindowFilter.isListed(bundleID: "com.example.app", subrole: "AXDialog", title: "", size: CGSize(width: 84, height: 77)))
+        #expect(!WindowFilter.isListed(bundleID: "com.example.app", subrole: "AXDialog", title: "", size: CGSize(width: 53, height: 48)))
     }
 
-    @Test func dialogsOnOtherLayersAndFloatingWindowsAreListed() {
-        #expect(WindowFilter.isListed(bundleID: "com.example.app", subrole: "AXDialog", title: "", layer: 0))
-        #expect(WindowFilter.isListed(bundleID: "com.example.app", subrole: "AXDialog", title: "", layer: 8))
-        #expect(WindowFilter.isListed(bundleID: "com.example.app", subrole: "AXDialog", title: "", layer: nil))
-        #expect(WindowFilter.isListed(bundleID: "com.example.app", subrole: "AXFloatingWindow", title: "", layer: 3))
+    @Test func largeTitledOrUnsizedDialogsAndSmallFloatingWindowsAreListed() {
+        #expect(WindowFilter.isListed(bundleID: "com.example.app", subrole: "AXDialog", title: "", size: CGSize(width: 260, height: 120)))
+        #expect(WindowFilter.isListed(bundleID: "com.example.app", subrole: "AXDialog", title: "확인", size: CGSize(width: 84, height: 77)))
+        #expect(WindowFilter.isListed(bundleID: "com.example.app", subrole: "AXDialog", title: "", size: nil))
+        #expect(WindowFilter.isListed(bundleID: "com.example.app", subrole: "AXFloatingWindow", title: "", size: CGSize(width: 53, height: 48)))
     }
 }
